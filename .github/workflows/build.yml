@@ -30,6 +30,14 @@ jobs:
               cp -a /usr/share/archiso/configs/releng/. /tmp/cu-os-profile/
               cat /work/profile/packages.x86_64 >> /tmp/cu-os-profile/packages.x86_64
 
+              # Show kernel, initramfs, and systemd boot messages on the VM display.
+              # Apply diagnostics to GRUB, Syslinux, and systemd-boot entries.
+              find /tmp/cu-os-profile -type f \( -name "*.cfg" -o -name "*.conf" \) \
+                -exec sed -i -E "/^[[:space:]]*(linux|linuxefi|APPEND|options)[[:space:]]/ {
+                  s/(^|[[:space:]])quiet([[:space:]]|$)/ /g
+                  s/[[:space:]]*$/ loglevel=7 rd.debug systemd.log_level=debug systemd.log_target=console systemd.show_status=true udev.log_level=debug/
+                }" {} +
+
               install -Dm755 /work/flush/flush /tmp/cu-os-profile/airootfs/usr/local/bin/flush
               install -Dm644 /work/profile/welcome.txt /tmp/cu-os-profile/airootfs/etc/skel/README-CU-OS.txt
 
@@ -53,7 +61,7 @@ jobs:
       - name: Upload ISO
         uses: actions/upload-artifact@v4
         with:
-          name: CU-OS-0.1.1-x86_64
+          name: CU-OS-0.1.2-DIAGNOSTIC-x86_64
           path: out/*.iso
           if-no-files-found: error
           retention-days: 14
