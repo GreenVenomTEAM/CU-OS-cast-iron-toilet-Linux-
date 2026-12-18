@@ -34,10 +34,18 @@ jobs:
               sed -i -E "/^memtest86\\+(-efi)?$/d" /tmp/cu-os-profile/packages.x86_64
               rm -f /tmp/cu-os-profile/efiboot/loader/entries/*memtest*.conf
 
-              # Boot the normal CU-OS live entry automatically in UEFI mode.
+              # Select the actual normal x86_64 Linux entry shipped by Archiso.
               if [ -f /tmp/cu-os-profile/efiboot/loader/loader.conf ]; then
-                printf "%s\\n" "default 01-archiso-x86_64-linux.conf" "timeout 0" "editor no" > /tmp/cu-os-profile/efiboot/loader/loader.conf
-                rm -f /tmp/cu-os-profile/efiboot/loader/entries/02-archiso-x86_64-speech-linux.conf
+                normal_entry="$(find /tmp/cu-os-profile/efiboot/loader/entries -maxdepth 1 -type f -name '01-archiso*linux.conf' ! -name '*speech*' | sort | head -n 1)"
+                if [ -z "$normal_entry" ]; then
+                  echo "Archiso normal Linux UEFI entry was not found" >&2
+                  ls -la /tmp/cu-os-profile/efiboot/loader/entries >&2
+                  exit 1
+                fi
+                normal_entry_name="${normal_entry##*/}"
+                printf "%s\\n" "default $normal_entry_name" "timeout 0" "editor no" > /tmp/cu-os-profile/efiboot/loader/loader.conf
+                rm -f /tmp/cu-os-profile/efiboot/loader/entries/*speech*linux.conf
+                echo "CU-OS UEFI default entry: $normal_entry_name"
               fi
 
               # Make GRUB choose its first entry without waiting for keyboard input.
