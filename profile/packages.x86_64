@@ -1,0 +1,12 @@
+# CU-OS additions; the official Archiso releng package set is retained.
+xfce4
+xfce4-goodies
+lightdm
+lightdm-gtk-greeter
+network-manager-applet
+networkmanager
+firefox
+git
+vim
+htop
+fastfetch
