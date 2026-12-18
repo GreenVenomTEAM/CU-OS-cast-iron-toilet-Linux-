@@ -31,16 +31,12 @@ jobs:
               cat /work/profile/packages.x86_64 >> /tmp/cu-os-profile/packages.x86_64
 
               # Remove optional memory-test packages and their boot-menu entries.
-              sed -i -E '/^memtest86\\+(-efi)?$/d' /tmp/cu-os-profile/packages.x86_64
+              sed -i -E "/^memtest86\\+(-efi)?$/d" /tmp/cu-os-profile/packages.x86_64
               rm -f /tmp/cu-os-profile/efiboot/loader/entries/*memtest*.conf
 
               # Boot the normal CU-OS live entry automatically in UEFI mode.
               if [ -f /tmp/cu-os-profile/efiboot/loader/loader.conf ]; then
-                cat > /tmp/cu-os-profile/efiboot/loader/loader.conf <<'EOF'
-default 01-archiso-x86_64-linux.conf
-timeout 0
-editor no
-EOF
+                printf "%s\\n" "default 01-archiso-x86_64-linux.conf" "timeout 0" "editor no" > /tmp/cu-os-profile/efiboot/loader/loader.conf
                 rm -f /tmp/cu-os-profile/efiboot/loader/entries/02-archiso-x86_64-speech-linux.conf
               fi
 
@@ -54,12 +50,12 @@ EOF
 
               # Make the BIOS/Syslinux path boot the first Linux live entry automatically.
               if [ -f /tmp/cu-os-profile/syslinux/archiso_sys.cfg ] && [ -f /tmp/cu-os-profile/syslinux/archiso_sys-linux.cfg ]; then
-                first_label="$(awk '/^[[:space:]]*LABEL[[:space:]]+/ { print $2; exit }' /tmp/cu-os-profile/syslinux/archiso_sys-linux.cfg)"
+                first_label="$(awk "/^[[:space:]]*LABEL[[:space:]]+/ { print \\$2; exit }" /tmp/cu-os-profile/syslinux/archiso_sys-linux.cfg)"
                 if [ -z "$first_label" ]; then
                   echo "Could not identify the default Syslinux live entry" >&2
                   exit 1
                 fi
-                printf '\\n# CU-OS automatic boot\\nDEFAULT %s\\nPROMPT 0\\nTIMEOUT 1\\n' "$first_label" >> /tmp/cu-os-profile/syslinux/archiso_sys.cfg
+                printf "\\n# CU-OS automatic boot\\nDEFAULT %s\\nPROMPT 0\\nTIMEOUT 1\\n" "$first_label" >> /tmp/cu-os-profile/syslinux/archiso_sys.cfg
               fi
 
               # Show kernel, initramfs, and systemd boot messages on the VM display.
