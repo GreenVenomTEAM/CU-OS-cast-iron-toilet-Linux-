@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+case "${1:-help}" in
+  reality)
+    printf '%s\n' 'Reality removed successfully.' 'Automatically installed package "matrix: toilet world"'
+    ;;
+  bugs)
+    printf '%s\n' 'Flushing bugs...'
+    printf '%s\n' 'No bugs found. Suspicious.'
+    ;;
+  cache)
+    printf '%s\n' 'This preview build does not clear caches yet.'
+    ;;
+  windows)
+    printf '%s\n' 'Windows not found. Nothing to flush.'
+    ;;
+  systemd)
+    printf '%s\n' 'systemd is staying. We need the computer to boot.'
+    ;;
+  sanity)
+    printf '%s\n' 'Sanity check failed successfully.'
+    ;;
+  help|--help|-h)
+    cat <<'EOF'
+CU-OS flush — the unofficial package manager of questionable plumbing.
+
+Usage: flush <command>
+
+Commands:
+  reality   Remove reality (simulation only)
+  bugs      Flush imaginary bugs
+  cache     Preview cache command
+  windows   Search for Windows (joke)
+  systemd   Refuse to flush the init system
+  sanity    Check system sanity
+  help      Show this help
+EOF
+    ;;
+  *)
+    printf 'flush: unknown command: %s\n' "$1" >&2
+    exit 2
+    ;;
+esac
