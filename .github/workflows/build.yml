@@ -104,7 +104,7 @@ jobs:
               # Archiso stores the UEFI system partition as an appended ISO partition.
               # Extract it using the El Torito LBA reported by xorriso, then inspect
               # the actual FAT filesystem instead of assuming the ISO file tree exposes it.
-              EFI_LBA="$(xorriso -indev "$ISO" -report_el_torito plain 2>&1 | sed -nE '/El Torito boot img *: *2 *UEFI/s/.*[[:space:]]([0-9]+)$/\\1/p' | tail -n 1)"
+              EFI_LBA="$(xorriso -indev "$ISO" -report_el_torito plain 2>&1 | sed -nE '/El Torito boot img *: *2 *UEFI/s/.*[[:space:]]([0-9]+)$/\1/p' | tail -n 1)"
               test -n "$EFI_LBA"
               EFI_IMG="/tmp/cu-os-efiboot.img"
               dd if="$ISO" of="$EFI_IMG" bs=2048 skip="$EFI_LBA" count=55808 status=none
