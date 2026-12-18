@@ -1,0 +1,44 @@
+name: Build CU-OS ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "profile/**"
+      - "flush/**"
+      - ".github/workflows/build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Archiso in official Arch Linux container
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          docker run --rm --privileged \
+            -v "$GITHUB_WORKSPACE:/work" \
+            archlinux:latest bash -euxo pipefail -c '
+              pacman -Syu --noconfirm
+              pacman -S --noconfirm archiso
+              cp -a /usr/share/archiso/configs/releng/. /tmp/cu-os-profile/
+              cat /work/profile/packages.x86_64 >> /tmp/cu-os-profile/packages.x86_64
+              install -Dm755 /work/flush/flush /tmp/cu-os-profile/airootfs/usr/local/bin/flush
+              mkdir -p /tmp/cu-os-profile/airootfs/etc/skel
+              cp /work/profile/welcome.txt /tmp/cu-os-profile/airootfs/etc/skel/README-CU-OS.txt
+              mkarchiso -v -w /tmp/cu-os-work -o /work/out /tmp/cu-os-profile
+            '
+
+      - name: Upload ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: CU-OS-0.1.0-x86_64
+          path: out/*.iso
+          if-no-files-found: error
+          retention-days: 14
