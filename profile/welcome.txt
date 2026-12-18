@@ -1,0 +1,8 @@
+Welcome to ЧУГУННЫЙ УНИТАЗ Linux
+
+Powered by Arch Linux
+Package manager: flush
+
+Type 'flush reality' to continue.
+
+CU-OS: If it bugs you, flush it.
