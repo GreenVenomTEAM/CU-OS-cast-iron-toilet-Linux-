@@ -113,8 +113,14 @@ jobs:
                 if [ -f config ]; then cat config; else echo "No /config found"; fi
                 echo "=== INIT SCRIPT: ARCHISO AND ROOT SWITCH ==="
                 grep -nE "archiso|run_hook|switch_root|sysroot|emergency" init || true
-                echo "=== ARCHISO HOOK: SEARCH AND MOUNT LOGIC ==="
-                grep -nE "archisosearchuuid|archisobasedir|mount|findiso|sysroot|run_hook|_mnt_" hooks/archiso hooks/archiso_loop_mnt 2>/dev/null || true
+                echo "=== ARCHISO DEVICE RESOLUTION ==="
+                sed -n "90,170p" hooks/archiso
+                echo "=== ARCHISO HOOK ENTRY AND ROOT MOUNT ==="
+                sed -n "215,285p" hooks/archiso
+                echo "=== ARCHISO LOOP MOUNT HOOK ==="
+                sed -n "1,80p" hooks/archiso_loop_mnt
+                echo "=== resolve_device IMPLEMENTATION ==="
+                grep -R -n -A 18 -B 4 "resolve_device()" . 2>/dev/null | head -n 80 || true
                 echo "=== INITRAMFS ARCHISO FILES ==="
                 find hooks -maxdepth 1 -type f -name "archiso*" -printf "%f\\n" | sort
               )
