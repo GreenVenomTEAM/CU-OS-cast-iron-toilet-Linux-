@@ -35,7 +35,7 @@ jobs:
 
               # CU-OS live-session defaults.
               # Not required for the desktop live session; some virtualized kernels
-              # cannot satisfy this service's BPF requirements.
+              # cannot satisfy the BPF requirements of this service.
               mkdir -p /tmp/cu-os-profile/airootfs/etc/systemd/system
               ln -sfn /dev/null /tmp/cu-os-profile/airootfs/etc/systemd/system/systemd-nsresourced.service
 
