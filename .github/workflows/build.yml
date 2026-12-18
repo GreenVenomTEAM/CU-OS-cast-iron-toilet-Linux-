@@ -67,10 +67,15 @@ jobs:
                 printf "\\n# CU-OS automatic boot\\nDEFAULT %s\\nPROMPT 0\\nTIMEOUT 1\\n" "$first_label" >> /tmp/cu-os-profile/syslinux/archiso_sys.cfg
               fi
 
-              # Show kernel, initramfs, and systemd boot messages on the VM display.
-              # Apply diagnostics to GRUB, Syslinux, and systemd-boot entries.
-              find /tmp/cu-os-profile -type f \( -name "*.cfg" -o -name "*.conf" \) \
-                -exec sed -i -E "/^[[:space:]]*(linux|linuxefi|APPEND|options)[[:space:]]/ {
+              # Keep kernel command-line arguments on the correct directive.
+              # GRUB/Syslinux use linux/APPEND in .cfg; systemd-boot uses options in .conf.
+              find /tmp/cu-os-profile -type f -name "*.cfg" \
+                -exec sed -i -E "/^[[:space:]]*(linux|linuxefi|APPEND)[[:space:]]/ {
+                  s/(^|[[:space:]])quiet([[:space:]]|$)/ /g
+                  s/[[:space:]]*$/ loglevel=7 rd.debug systemd.log_level=debug systemd.log_target=console systemd.show_status=true udev.log_level=debug/
+                }" {} +
+              find /tmp/cu-os-profile -type f -name "*.conf" \
+                -exec sed -i -E "/^[[:space:]]*options[[:space:]]/ {
                   s/(^|[[:space:]])quiet([[:space:]]|$)/ /g
                   s/[[:space:]]*$/ loglevel=7 rd.debug systemd.log_level=debug systemd.log_target=console systemd.show_status=true udev.log_level=debug/
                 }" {} +
