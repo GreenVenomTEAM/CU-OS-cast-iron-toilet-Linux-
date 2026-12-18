@@ -29,16 +29,28 @@ jobs:
               pacman -S --noconfirm archiso
               cp -a /usr/share/archiso/configs/releng/. /tmp/cu-os-profile/
               cat /work/profile/packages.x86_64 >> /tmp/cu-os-profile/packages.x86_64
+
               install -Dm755 /work/flush/flush /tmp/cu-os-profile/airootfs/usr/local/bin/flush
-              mkdir -p /tmp/cu-os-profile/airootfs/etc/skel
-              cp /work/profile/welcome.txt /tmp/cu-os-profile/airootfs/etc/skel/README-CU-OS.txt
+              install -Dm644 /work/profile/welcome.txt /tmp/cu-os-profile/airootfs/etc/skel/README-CU-OS.txt
+
+              # CU-OS live-session defaults.
+              # Not required for the desktop live session; some virtualized kernels
+              # cannot satisfy this service's BPF requirements.
+              mkdir -p /tmp/cu-os-profile/airootfs/etc/systemd/system
+              ln -sfn /dev/null /tmp/cu-os-profile/airootfs/etc/systemd/system/systemd-nsresourced.service
+
+              # Start the graphical live environment and networking on boot.
+              systemctl --root=/tmp/cu-os-profile/airootfs enable NetworkManager.service
+              systemctl --root=/tmp/cu-os-profile/airootfs enable lightdm.service
+              systemctl --root=/tmp/cu-os-profile/airootfs set-default graphical.target
+
               mkarchiso -v -w /tmp/cu-os-work -o /work/out /tmp/cu-os-profile
             '
 
       - name: Upload ISO
         uses: actions/upload-artifact@v4
         with:
-          name: CU-OS-0.1.0-x86_64
+          name: CU-OS-0.1.1-x86_64
           path: out/*.iso
           if-no-files-found: error
           retention-days: 14
