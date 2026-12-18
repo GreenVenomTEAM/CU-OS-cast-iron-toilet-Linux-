@@ -98,8 +98,8 @@ jobs:
               test -n "$ISO"
               echo "=== UEFI El Torito boot report ==="
               xorriso -indev "$ISO" -report_el_torito as_mkisofs
-              echo "=== ISO boot files ==="
-              xorriso -indev "$ISO" -find / -name 'BOOTX64.EFI' -print
+              echo "=== ISO UEFI boot image ==="
+              xorriso -indev "$ISO" -report_el_torito plain
             '
 
       - name: Upload ISO
