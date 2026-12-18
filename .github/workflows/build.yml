@@ -43,14 +43,14 @@ jobs:
               # Make GRUB choose its first entry without waiting for keyboard input.
               if [ -f /tmp/cu-os-profile/grub/grub.cfg ]; then
                 sed -i -E \
-                  -e 's/^[[:space:]]*set default=.*/set default=0/' \
-                  -e 's/^[[:space:]]*set timeout=.*/set timeout=0/' \
+                  -e "s/^[[:space:]]*set default=.*/set default=0/" \
+                  -e "s/^[[:space:]]*set timeout=.*/set timeout=0/" \
                   /tmp/cu-os-profile/grub/grub.cfg
               fi
 
               # Make the BIOS/Syslinux path boot the first Linux live entry automatically.
               if [ -f /tmp/cu-os-profile/syslinux/archiso_sys.cfg ] && [ -f /tmp/cu-os-profile/syslinux/archiso_sys-linux.cfg ]; then
-                first_label="$(awk "/^[[:space:]]*LABEL[[:space:]]+/ { print \\$2; exit }" /tmp/cu-os-profile/syslinux/archiso_sys-linux.cfg)"
+                first_label="$(awk "/^[[:space:]]*LABEL[[:space:]]+/ { print \$2; exit }" /tmp/cu-os-profile/syslinux/archiso_sys-linux.cfg)"
                 if [ -z "$first_label" ]; then
                   echo "Could not identify the default Syslinux live entry" >&2
                   exit 1
