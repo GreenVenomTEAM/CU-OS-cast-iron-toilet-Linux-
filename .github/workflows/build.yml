@@ -43,7 +43,8 @@ jobs:
                   exit 1
                 fi
                 normal_entry_name="${normal_entry##*/}"
-                printf "%s\\n" "default $normal_entry_name" "timeout 0" "editor no" > /tmp/cu-os-profile/efiboot/loader/loader.conf
+                sed -i -E "s/^title .*/title CU-OS Live System (x86_64, UEFI)/" "$normal_entry"
+                printf "%s\\n" "default $normal_entry_name" "timeout 5" "editor no" > /tmp/cu-os-profile/efiboot/loader/loader.conf
                 rm -f /tmp/cu-os-profile/efiboot/loader/entries/*speech*linux.conf
                 echo "CU-OS UEFI default entry: $normal_entry_name"
               fi
@@ -92,12 +93,19 @@ jobs:
               ln -sfn /usr/lib/systemd/system/graphical.target /tmp/cu-os-profile/airootfs/etc/systemd/system/default.target
 
               mkarchiso -v -w /tmp/cu-os-work -o /work/out /tmp/cu-os-profile
+
+              ISO="$(find /work/out -maxdepth 1 -type f -name '*.iso' | head -n 1)"
+              test -n "$ISO"
+              echo "=== UEFI El Torito boot report ==="
+              xorriso -indev "$ISO" -report_el_torito as_mkisofs
+              echo "=== ISO boot files ==="
+              xorriso -indev "$ISO" -find / -name 'BOOTX64.EFI' -print
             '
 
       - name: Upload ISO
         uses: actions/upload-artifact@v4
         with:
-          name: CU-OS-0.1.3-AUTOBOOT-x86_64
+          name: CU-OS-0.1.4-BOOTMENU-x86_64
           path: out/*.iso
           if-no-files-found: error
           retention-days: 14
