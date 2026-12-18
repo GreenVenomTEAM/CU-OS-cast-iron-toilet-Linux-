@@ -26,7 +26,7 @@ jobs:
             -v "$GITHUB_WORKSPACE:/work" \
             archlinux:latest bash -euxo pipefail -c '
               pacman -Syu --noconfirm
-              pacman -S --noconfirm archiso
+              pacman -S --noconfirm archiso mkinitcpio
               cp -a /usr/share/archiso/configs/releng/. /tmp/cu-os-profile/
               cat /work/profile/packages.x86_64 >> /tmp/cu-os-profile/packages.x86_64
 
