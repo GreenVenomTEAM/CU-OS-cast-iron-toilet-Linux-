@@ -112,11 +112,11 @@ jobs:
                 echo "=== INITRAMFS CONFIG ==="
                 if [ -f config ]; then cat config; else echo "No /config found"; fi
                 echo "=== INIT SCRIPT: ARCHISO AND ROOT SWITCH ==="
-                grep -nE 'archiso|run_hook|switch_root|sysroot|emergency' init || true
+                grep -nE "archiso|run_hook|switch_root|sysroot|emergency" init || true
                 echo "=== ARCHISO HOOK: SEARCH AND MOUNT LOGIC ==="
-                grep -nE 'archisosearchuuid|archisobasedir|mount|findiso|sysroot|run_hook|_mnt_' hooks/archiso hooks/archiso_loop_mnt 2>/dev/null || true
+                grep -nE "archisosearchuuid|archisobasedir|mount|findiso|sysroot|run_hook|_mnt_" hooks/archiso hooks/archiso_loop_mnt 2>/dev/null || true
                 echo "=== INITRAMFS ARCHISO FILES ==="
-                find hooks -maxdepth 1 -type f -name 'archiso*' -printf '%f\\n' | sort
+                find hooks -maxdepth 1 -type f -name "archiso*" -printf "%f\\n" | sort
               )
               echo "=== UEFI El Torito boot report ==="
               xorriso -indev "$ISO" -report_el_torito as_mkisofs
