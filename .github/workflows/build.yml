@@ -39,10 +39,13 @@ jobs:
               mkdir -p /tmp/cu-os-profile/airootfs/etc/systemd/system
               ln -sfn /dev/null /tmp/cu-os-profile/airootfs/etc/systemd/system/systemd-nsresourced.service
 
-              # Start the graphical live environment and networking on boot.
-              systemctl --root=/tmp/cu-os-profile/airootfs enable NetworkManager.service
-              systemctl --root=/tmp/cu-os-profile/airootfs enable lightdm.service
-              systemctl --root=/tmp/cu-os-profile/airootfs set-default graphical.target
+              # Enable services through preset symlinks. The packages are installed
+              # later by mkarchiso, so systemctl --root cannot resolve their units here.
+              mkdir -p /tmp/cu-os-profile/airootfs/etc/systemd/system/multi-user.target.wants
+              mkdir -p /tmp/cu-os-profile/airootfs/etc/systemd/system/graphical.target.wants
+              ln -sfn /usr/lib/systemd/system/NetworkManager.service /tmp/cu-os-profile/airootfs/etc/systemd/system/multi-user.target.wants/NetworkManager.service
+              ln -sfn /usr/lib/systemd/system/lightdm.service /tmp/cu-os-profile/airootfs/etc/systemd/system/graphical.target.wants/lightdm.service
+              ln -sfn /usr/lib/systemd/system/graphical.target /tmp/cu-os-profile/airootfs/etc/systemd/system/default.target
 
               mkarchiso -v -w /tmp/cu-os-work -o /work/out /tmp/cu-os-profile
             '
