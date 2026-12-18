@@ -101,6 +101,23 @@ jobs:
 
               ISO="$(find /work/out -maxdepth 1 -type f -name '*.iso' | head -n 1)"
               test -n "$ISO"
+              # Extract and inspect the exact initramfs shipped in the ISO.
+              # This keeps all diagnostics in GitHub Actions logs; no console scrolling is needed.
+              INITRAMFS="/tmp/cu-os-initramfs.img"
+              xorriso -osirrox on -indev "$ISO" -extract /arch/boot/x86_64/initramfs-linux.img "$INITRAMFS"
+              mkdir -p /tmp/cu-os-initramfs-inspect
+              (
+                cd /tmp/cu-os-initramfs-inspect
+                lsinitcpio -x "$INITRAMFS"
+                echo "=== INITRAMFS CONFIG ==="
+                if [ -f config ]; then cat config; else echo "No /config found"; fi
+                echo "=== INIT SCRIPT: ARCHISO AND ROOT SWITCH ==="
+                grep -nE 'archiso|run_hook|switch_root|sysroot|emergency' init || true
+                echo "=== ARCHISO HOOK: SEARCH AND MOUNT LOGIC ==="
+                grep -nE 'archisosearchuuid|archisobasedir|mount|findiso|sysroot|run_hook|_mnt_' hooks/archiso hooks/archiso_loop_mnt 2>/dev/null || true
+                echo "=== INITRAMFS ARCHISO FILES ==="
+                find hooks -maxdepth 1 -type f -name 'archiso*' -printf '%f\\n' | sort
+              )
               echo "=== UEFI El Torito boot report ==="
               xorriso -indev "$ISO" -report_el_torito as_mkisofs
               echo "=== ISO UEFI boot image ==="
