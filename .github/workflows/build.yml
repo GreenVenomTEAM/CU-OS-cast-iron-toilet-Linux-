@@ -100,6 +100,24 @@ jobs:
               xorriso -indev "$ISO" -report_el_torito as_mkisofs
               echo "=== ISO UEFI boot image ==="
               xorriso -indev "$ISO" -report_el_torito plain
+
+              # Archiso stores the UEFI system partition as an appended ISO partition.
+              # Extract it using the El Torito LBA reported by xorriso, then inspect
+              # the actual FAT filesystem instead of assuming the ISO file tree exposes it.
+              EFI_LBA="$(xorriso -indev "$ISO" -report_el_torito plain 2>&1 | sed -nE '/El Torito boot img *: *2 *UEFI/s/.*[[:space:]]([0-9]+)$/\\1/p' | tail -n 1)"
+              test -n "$EFI_LBA"
+              EFI_IMG="/tmp/cu-os-efiboot.img"
+              dd if="$ISO" of="$EFI_IMG" bs=2048 skip="$EFI_LBA" count=55808 status=none
+              echo "=== EFI FAT partition directory ==="
+              mdir -i "$EFI_IMG" -/ ::
+              echo "=== EFI fallback boot files ==="
+              mdir -i "$EFI_IMG" ::/EFI/BOOT
+              echo "=== systemd-boot loader config ==="
+              mtype -i "$EFI_IMG" ::/loader/loader.conf
+              echo "=== systemd-boot entries ==="
+              mdir -i "$EFI_IMG" ::/loader/entries
+              echo "=== CU-OS Linux entry contents ==="
+              mtype -i "$EFI_IMG" ::/loader/entries/01-archiso-linux.conf
             '
 
       - name: Upload ISO
