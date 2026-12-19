@@ -93,8 +93,8 @@ jobs:
 
               # Explicitly configure the LightDM GTK greeter and XFCE session.
               install -d /tmp/cu-os-profile/airootfs/etc/lightdm
-              printf '%s\\n' '[LightDM]' 'minimum-display-number=0' '' '[Seat:*]' 'greeter-session=lightdm-gtk-greeter' 'user-session=xfce' 'xserver-command=X -core' > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
-              printf '%s\\n' '[greeter]' 'show-indicators=~host;~spacer;~clock;~session;~power' > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm-gtk-greeter.conf
+              printf "%s\\n" "[LightDM]" "minimum-display-number=0" "" "[Seat:*]" "greeter-session=lightdm-gtk-greeter" "user-session=xfce" "xserver-command=X -core" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
+              printf "%s\\n" "[greeter]" "show-indicators=~host;~spacer;~clock;~session;~power" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm-gtk-greeter.conf
 
               install -d /tmp/cu-os-profile/airootfs/usr/local/bin
               printf '%s' "$CU_OS_FLUSH_B64" | base64 -d > /tmp/cu-os-profile/airootfs/usr/local/bin/flush
