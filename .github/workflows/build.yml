@@ -28,8 +28,12 @@ jobs:
           chmod 755 "$RUNNER_TEMP/cu-os-flush"
           test -s "$RUNNER_TEMP/cu-os-flush"
           FLUSH_B64="$(base64 -w0 "$RUNNER_TEMP/cu-os-flush")"
+          git show "$GITHUB_SHA:profile/welcome.txt" > "$RUNNER_TEMP/cu-os-welcome"
+          test -s "$RUNNER_TEMP/cu-os-welcome"
+          WELCOME_B64="$(base64 -w0 "$RUNNER_TEMP/cu-os-welcome")"
           docker run --rm --privileged \
             -e "CU_OS_FLUSH_B64=$FLUSH_B64" \
+            -e "CU_OS_WELCOME_B64=$WELCOME_B64" \
             -v "$GITHUB_WORKSPACE:/work" \
             archlinux:latest bash -euxo pipefail -c '
               pacman -Syu --noconfirm
@@ -95,7 +99,9 @@ jobs:
               install -d /tmp/cu-os-profile/airootfs/usr/local/bin
               printf '%s' "$CU_OS_FLUSH_B64" | base64 -d > /tmp/cu-os-profile/airootfs/usr/local/bin/flush
               chmod 755 /tmp/cu-os-profile/airootfs/usr/local/bin/flush
-              install -Dm644 /work/profile/welcome.txt /tmp/cu-os-profile/airootfs/etc/skel/README-CU-OS.txt
+              install -d /tmp/cu-os-profile/airootfs/etc/skel
+              printf '%s' "$CU_OS_WELCOME_B64" | base64 -d > /tmp/cu-os-profile/airootfs/etc/skel/README-CU-OS.txt
+              chmod 644 /tmp/cu-os-profile/airootfs/etc/skel/README-CU-OS.txt
 
               # CU-OS live-session defaults.
               # Not required for the desktop live session; some virtualized kernels
