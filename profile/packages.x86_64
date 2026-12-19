@@ -10,3 +10,5 @@ git
 vim
 htop
 fastfetch
+xf86-video-vesa
+xf86-video-fbdev
