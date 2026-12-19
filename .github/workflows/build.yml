@@ -204,31 +204,46 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 ovmf xvfb x11-utils tesseract-ocr
+          sudo apt-get install -y qemu-system-x86 ovmf ovmf-generic tesseract-ocr
           mkdir -p out/boot-test
-          echo "=== OVMF package files ==="
-          dpkg -L ovmf-generic || true
-          dpkg -L ovmf || true
-          # Select CODE and VARS by their actual installed filenames; Ubuntu package
-          # layouts differ between runner images and may include .4m/.secboot variants.
-          OVMF_CODE="$(find /usr/share -type f -iname '*code*' 2>/dev/null | grep -Ei '(ovmf|edk2).*[.]((fd)|(bin))
-          OVMF_VARS="$(find /usr/share -type f -iname '*vars*' 2>/dev/null | grep -Ei '(ovmf|edk2).*[.]((fd)|(bin))
-          echo "Selected OVMF_CODE=$OVMF_CODE"
-          echo "Selected OVMF_VARS=$OVMF_VARS"
-          if [ -z "$OVMF_CODE" ] || [ -z "$OVMF_VARS" ]; then
-            echo "Could not locate OVMF firmware. Full firmware inventory:"
-            find /usr/share -type f -print 2>/dev/null | grep -Ei '[.](fd|bin)
-            exit 1
-          fi
-          ISO="$(find out -maxdepth 1 -type f -name '*.iso' | head -n 1)"
+
+          # Resolve firmware paths with Python; avoid fragile nested shell regexes.
+          python3 - <<'PY'
+          from pathlib import Path
+          roots = [Path("/usr/share/OVMF"), Path("/usr/share/edk2"), Path("/usr/share")]
+          files = []
+          seen = set()
+          for root in roots:
+              if root.exists():
+                  for p in root.rglob("*"):
+                      if p.is_file() and p.suffix.lower() in (".fd", ".bin") and p not in seen:
+                          seen.add(p)
+                          files.append(p)
+          def choose(kind):
+              candidates = [p for p in files if kind in p.name.lower() and ("ovmf" in str(p).lower() or "edk2" in str(p).lower())]
+              candidates.sort(key=lambda p: ("secboot" in p.name.lower(), "4m" not in p.name.lower(), len(str(p))))
+              return candidates[0] if candidates else None
+          code, vars_file = choose("code"), choose("vars")
+          print("OVMF firmware inventory:")
+          for p in files:
+              if "ovmf" in str(p).lower() or "edk2" in str(p).lower():
+                  print(p)
+          if not code or not vars_file:
+              raise SystemExit("Could not locate both OVMF CODE and VARS firmware files")
+          Path("out/boot-test/OVMF_CODE.path").write_text(str(code))
+          Path("out/boot-test/OVMF_VARS.path").write_text(str(vars_file))
+          print("Selected CODE:", code)
+          print("Selected VARS:", vars_file)
+          PY
+
+          OVMF_CODE="$(cat out/boot-test/OVMF_CODE.path)"
+          OVMF_VARS="$(cat out/boot-test/OVMF_VARS.path)"
+          ISO="$(find out -maxdepth 1 -type f -name '*.iso' -print -quit)"
           test -r "$OVMF_CODE"
           test -r "$OVMF_VARS"
           test -n "$ISO"
-          mkdir -p out/boot-test
           cp "$OVMF_VARS" out/boot-test/OVMF_VARS.fd
 
-          # Headless QEMU still exposes its VGA framebuffer through QMP screendump.
-          # Avoid Xvfb/SDL startup dependencies on hosted Ubuntu runners.
           qemu-system-x86_64 \
             -machine q35,accel=tcg -cpu max -m 4096 \
             -drive if=pflash,format=raw,unit=0,readonly=on,file="$OVMF_CODE" \
@@ -238,12 +253,9 @@ jobs:
             -qmp unix:/tmp/cu-os-qmp.sock,server=on,wait=off \
             -monitor none -no-reboot >out/boot-test/qemu.log 2>&1 &
           QEMU_PID=$!
-          cleanup() {
-            kill "$QEMU_PID" 2>/dev/null || true
-          }
+          cleanup() { kill "$QEMU_PID" 2>/dev/null || true; }
           trap cleanup EXIT
 
-          # Observe the guest for up to six minutes, matching the prior boot test.
           for i in $(seq 1 360); do
             if ! kill -0 "$QEMU_PID" 2>/dev/null; then
               echo "QEMU exited before screenshot capture"
@@ -253,7 +265,6 @@ jobs:
             sleep 1
           done
 
-          # Ask QEMU's display backend for the actual framebuffer.
           python3 - <<'PY'
           import json, os, socket, time
           path = "/tmp/cu-os-qmp.sock"
@@ -271,7 +282,7 @@ jobs:
               raise SystemExit("QMP socket did not become available")
           s.settimeout(10)
           f = s.makefile("rwb", buffering=0)
-          greeting = json.loads(f.readline())
+          f.readline()
           f.write(b'{"execute":"qmp_capabilities"}\r\n')
           f.readline()
           f.write(b'{"execute":"screendump","arguments":{"filename":"out/boot-test/desktop.ppm"}}\r\n')
@@ -279,769 +290,24 @@ jobs:
           if "return" not in reply:
               raise SystemExit("QMP screendump failed: " + repr(reply))
           s.close()
-          print("Captured QEMU framebuffer to out/boot-test/desktop.ppm")
+          print("Captured guest framebuffer")
           PY
           test -s out/boot-test/desktop.ppm
-          file out/boot-test/desktop.ppm
-          echo "=== OCR of actual guest display ==="
           tesseract out/boot-test/desktop.ppm stdout 2>/dev/null | tee out/boot-test/display-ocr.txt
           if ! grep -qi "Username" out/boot-test/display-ocr.txt; then
-            echo "First-boot account wizard was not visible on the guest display" >&2
-            cat out/boot-test/serial.log >&2 || true
+            echo "First-boot account wizard was not visible"
+            cat out/boot-test/serial.log || true
+            cat out/boot-test/qemu.log || true
             exit 1
           fi
+          echo "First-boot wizard detected on the guest display"
           echo "=== Serial boot milestones ==="
-          grep -Ei "graphical.target|lightdm|X_SYSTEMD_UNIT_ACTIVE=default.target|Startup finished" out/boot-test/serial.log | tail -n 35 || true
-          echo "=== QEMU display backend log ==="
-          tail -n 40 out/boot-test/qemu.log || true
-          echo "=== Critical boot failures ==="
+          grep -Ei "lightdm|graphical.target|Startup finished" out/boot-test/serial.log | tail -n 35 || true
           if grep -Ein "Entering emergency mode|You are in emergency mode|Failed to mount.*(sysroot|bootmnt|airootfs)|Cannot find.*airootfs|Unable to mount.*(sysroot|bootmnt)" out/boot-test/serial.log; then
             echo "Critical live-root mount failure detected"
             exit 1
           fi
           echo "UEFI graphical framebuffer test completed"
-          kill "$QEMU_PID" "$XVFB_PID" 2>/dev/null || true
-
-      - name: Upload boot diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: CU-OS-UEFI-boot-diagnostics
-          path: out/boot-test/
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Upload ISO
-        uses: actions/upload-artifact@v4
-        with:
-          name: CU-OS-0.1.5-EFI-CHECK-x86_64
-          path: out/*.iso
-          if-no-files-found: error
-          retention-days: 14
- | sort | head -n 1 || true)"
-          OVMF_VARS="$(find /usr/share -type f \\( -iname '*vars*.fd' -o -iname '*vars*.bin' \\) 2>/dev/null | grep -Ei 'ovmf|edk2' | sort | head -n 1 || true)"
-          echo "Selected OVMF_CODE=$OVMF_CODE"
-          echo "Selected OVMF_VARS=$OVMF_VARS"
-          if [ -z "$OVMF_CODE" ] || [ -z "$OVMF_VARS" ]; then
-            echo "Could not locate OVMF firmware. Full firmware inventory:"
-            find /usr/share -type f \\( -iname '*.fd' -o -iname '*.bin' \\) -print 2>/dev/null | sort || true
-            exit 1
-          fi
-          ISO="$(find out -maxdepth 1 -type f -name '*.iso' | head -n 1)"
-          test -r "$OVMF_CODE"
-          test -r "$OVMF_VARS"
-          test -n "$ISO"
-          mkdir -p out/boot-test
-          cp "$OVMF_VARS" out/boot-test/OVMF_VARS.fd
-
-          # Headless QEMU still exposes its VGA framebuffer through QMP screendump.
-          # Avoid Xvfb/SDL startup dependencies on hosted Ubuntu runners.
-          qemu-system-x86_64 \
-            -machine q35,accel=tcg -cpu max -m 4096 \
-            -drive if=pflash,format=raw,unit=0,readonly=on,file="$OVMF_CODE" \
-            -drive if=pflash,format=raw,unit=1,file=out/boot-test/OVMF_VARS.fd \
-            -cdrom "$ISO" -boot d -vga std -display none \
-            -serial file:out/boot-test/serial.log \
-            -qmp unix:/tmp/cu-os-qmp.sock,server=on,wait=off \
-            -monitor none -no-reboot >out/boot-test/qemu.log 2>&1 &
-          QEMU_PID=$!
-          cleanup() {
-            kill "$QEMU_PID" 2>/dev/null || true
-          }
-          trap cleanup EXIT
-
-          # Observe the guest for up to six minutes, matching the prior boot test.
-          for i in $(seq 1 360); do
-            if ! kill -0 "$QEMU_PID" 2>/dev/null; then
-              echo "QEMU exited before screenshot capture"
-              cat out/boot-test/qemu.log
-              exit 1
-            fi
-            sleep 1
-          done
-
-          # Ask QEMU's display backend for the actual framebuffer.
-          python3 - <<'PY'
-          import json, os, socket, time
-          path = "/tmp/cu-os-qmp.sock"
-          for _ in range(30):
-              if os.path.exists(path):
-                  try:
-                      s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                      s.connect(path)
-                      break
-                  except OSError:
-                      time.sleep(1)
-              else:
-                  time.sleep(1)
-          else:
-              raise SystemExit("QMP socket did not become available")
-          s.settimeout(10)
-          f = s.makefile("rwb", buffering=0)
-          greeting = json.loads(f.readline())
-          f.write(b'{"execute":"qmp_capabilities"}\r\n')
-          f.readline()
-          f.write(b'{"execute":"screendump","arguments":{"filename":"out/boot-test/desktop.ppm"}}\r\n')
-          reply = json.loads(f.readline())
-          if "return" not in reply:
-              raise SystemExit("QMP screendump failed: " + repr(reply))
-          s.close()
-          print("Captured QEMU framebuffer to out/boot-test/desktop.ppm")
-          PY
-          test -s out/boot-test/desktop.ppm
-          file out/boot-test/desktop.ppm
-          echo "=== OCR of actual guest display ==="
-          tesseract out/boot-test/desktop.ppm stdout 2>/dev/null | tee out/boot-test/display-ocr.txt
-          if ! grep -qi "Username" out/boot-test/display-ocr.txt; then
-            echo "First-boot account wizard was not visible on the guest display" >&2
-            cat out/boot-test/serial.log >&2 || true
-            exit 1
-          fi
-          echo "=== Serial boot milestones ==="
-          grep -Ei "graphical.target|lightdm|X_SYSTEMD_UNIT_ACTIVE=default.target|Startup finished" out/boot-test/serial.log | tail -n 35 || true
-          echo "=== QEMU display backend log ==="
-          tail -n 40 out/boot-test/qemu.log || true
-          echo "=== Critical boot failures ==="
-          if grep -Ein "Entering emergency mode|You are in emergency mode|Failed to mount.*(sysroot|bootmnt|airootfs)|Cannot find.*airootfs|Unable to mount.*(sysroot|bootmnt)" out/boot-test/serial.log; then
-            echo "Critical live-root mount failure detected"
-            exit 1
-          fi
-          echo "UEFI graphical framebuffer test completed"
-          kill "$QEMU_PID" "$XVFB_PID" 2>/dev/null || true
-
-      - name: Upload boot diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: CU-OS-UEFI-boot-diagnostics
-          path: out/boot-test/
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Upload ISO
-        uses: actions/upload-artifact@v4
-        with:
-          name: CU-OS-0.1.5-EFI-CHECK-x86_64
-          path: out/*.iso
-          if-no-files-found: error
-          retention-days: 14
- | sort | head -n 1 || true)"
-          echo "Selected OVMF_CODE=$OVMF_CODE"
-          echo "Selected OVMF_VARS=$OVMF_VARS"
-          if [ -z "$OVMF_CODE" ] || [ -z "$OVMF_VARS" ]; then
-            echo "Could not locate OVMF firmware. Full firmware inventory:"
-            find /usr/share -type f \\( -iname '*.fd' -o -iname '*.bin' \\) -print 2>/dev/null | sort || true
-            exit 1
-          fi
-          ISO="$(find out -maxdepth 1 -type f -name '*.iso' | head -n 1)"
-          test -r "$OVMF_CODE"
-          test -r "$OVMF_VARS"
-          test -n "$ISO"
-          mkdir -p out/boot-test
-          cp "$OVMF_VARS" out/boot-test/OVMF_VARS.fd
-
-          # Headless QEMU still exposes its VGA framebuffer through QMP screendump.
-          # Avoid Xvfb/SDL startup dependencies on hosted Ubuntu runners.
-          qemu-system-x86_64 \
-            -machine q35,accel=tcg -cpu max -m 4096 \
-            -drive if=pflash,format=raw,unit=0,readonly=on,file="$OVMF_CODE" \
-            -drive if=pflash,format=raw,unit=1,file=out/boot-test/OVMF_VARS.fd \
-            -cdrom "$ISO" -boot d -vga std -display none \
-            -serial file:out/boot-test/serial.log \
-            -qmp unix:/tmp/cu-os-qmp.sock,server=on,wait=off \
-            -monitor none -no-reboot >out/boot-test/qemu.log 2>&1 &
-          QEMU_PID=$!
-          cleanup() {
-            kill "$QEMU_PID" 2>/dev/null || true
-          }
-          trap cleanup EXIT
-
-          # Observe the guest for up to six minutes, matching the prior boot test.
-          for i in $(seq 1 360); do
-            if ! kill -0 "$QEMU_PID" 2>/dev/null; then
-              echo "QEMU exited before screenshot capture"
-              cat out/boot-test/qemu.log
-              exit 1
-            fi
-            sleep 1
-          done
-
-          # Ask QEMU's display backend for the actual framebuffer.
-          python3 - <<'PY'
-          import json, os, socket, time
-          path = "/tmp/cu-os-qmp.sock"
-          for _ in range(30):
-              if os.path.exists(path):
-                  try:
-                      s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                      s.connect(path)
-                      break
-                  except OSError:
-                      time.sleep(1)
-              else:
-                  time.sleep(1)
-          else:
-              raise SystemExit("QMP socket did not become available")
-          s.settimeout(10)
-          f = s.makefile("rwb", buffering=0)
-          greeting = json.loads(f.readline())
-          f.write(b'{"execute":"qmp_capabilities"}\r\n')
-          f.readline()
-          f.write(b'{"execute":"screendump","arguments":{"filename":"out/boot-test/desktop.ppm"}}\r\n')
-          reply = json.loads(f.readline())
-          if "return" not in reply:
-              raise SystemExit("QMP screendump failed: " + repr(reply))
-          s.close()
-          print("Captured QEMU framebuffer to out/boot-test/desktop.ppm")
-          PY
-          test -s out/boot-test/desktop.ppm
-          file out/boot-test/desktop.ppm
-          echo "=== OCR of actual guest display ==="
-          tesseract out/boot-test/desktop.ppm stdout 2>/dev/null | tee out/boot-test/display-ocr.txt
-          if ! grep -qi "Username" out/boot-test/display-ocr.txt; then
-            echo "First-boot account wizard was not visible on the guest display" >&2
-            cat out/boot-test/serial.log >&2 || true
-            exit 1
-          fi
-          echo "=== Serial boot milestones ==="
-          grep -Ei "graphical.target|lightdm|X_SYSTEMD_UNIT_ACTIVE=default.target|Startup finished" out/boot-test/serial.log | tail -n 35 || true
-          echo "=== QEMU display backend log ==="
-          tail -n 40 out/boot-test/qemu.log || true
-          echo "=== Critical boot failures ==="
-          if grep -Ein "Entering emergency mode|You are in emergency mode|Failed to mount.*(sysroot|bootmnt|airootfs)|Cannot find.*airootfs|Unable to mount.*(sysroot|bootmnt)" out/boot-test/serial.log; then
-            echo "Critical live-root mount failure detected"
-            exit 1
-          fi
-          echo "UEFI graphical framebuffer test completed"
-          kill "$QEMU_PID" "$XVFB_PID" 2>/dev/null || true
-
-      - name: Upload boot diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: CU-OS-UEFI-boot-diagnostics
-          path: out/boot-test/
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Upload ISO
-        uses: actions/upload-artifact@v4
-        with:
-          name: CU-OS-0.1.5-EFI-CHECK-x86_64
-          path: out/*.iso
-          if-no-files-found: error
-          retention-days: 14
- | sort | head -n 1 || true)"
-          OVMF_VARS="$(find /usr/share -type f \\( -iname '*vars*.fd' -o -iname '*vars*.bin' \\) 2>/dev/null | grep -Ei 'ovmf|edk2' | sort | head -n 1 || true)"
-          echo "Selected OVMF_CODE=$OVMF_CODE"
-          echo "Selected OVMF_VARS=$OVMF_VARS"
-          if [ -z "$OVMF_CODE" ] || [ -z "$OVMF_VARS" ]; then
-            echo "Could not locate OVMF firmware. Full firmware inventory:"
-            find /usr/share -type f \\( -iname '*.fd' -o -iname '*.bin' \\) -print 2>/dev/null | sort || true
-            exit 1
-          fi
-          ISO="$(find out -maxdepth 1 -type f -name '*.iso' | head -n 1)"
-          test -r "$OVMF_CODE"
-          test -r "$OVMF_VARS"
-          test -n "$ISO"
-          mkdir -p out/boot-test
-          cp "$OVMF_VARS" out/boot-test/OVMF_VARS.fd
-
-          # Headless QEMU still exposes its VGA framebuffer through QMP screendump.
-          # Avoid Xvfb/SDL startup dependencies on hosted Ubuntu runners.
-          qemu-system-x86_64 \
-            -machine q35,accel=tcg -cpu max -m 4096 \
-            -drive if=pflash,format=raw,unit=0,readonly=on,file="$OVMF_CODE" \
-            -drive if=pflash,format=raw,unit=1,file=out/boot-test/OVMF_VARS.fd \
-            -cdrom "$ISO" -boot d -vga std -display none \
-            -serial file:out/boot-test/serial.log \
-            -qmp unix:/tmp/cu-os-qmp.sock,server=on,wait=off \
-            -monitor none -no-reboot >out/boot-test/qemu.log 2>&1 &
-          QEMU_PID=$!
-          cleanup() {
-            kill "$QEMU_PID" 2>/dev/null || true
-          }
-          trap cleanup EXIT
-
-          # Observe the guest for up to six minutes, matching the prior boot test.
-          for i in $(seq 1 360); do
-            if ! kill -0 "$QEMU_PID" 2>/dev/null; then
-              echo "QEMU exited before screenshot capture"
-              cat out/boot-test/qemu.log
-              exit 1
-            fi
-            sleep 1
-          done
-
-          # Ask QEMU's display backend for the actual framebuffer.
-          python3 - <<'PY'
-          import json, os, socket, time
-          path = "/tmp/cu-os-qmp.sock"
-          for _ in range(30):
-              if os.path.exists(path):
-                  try:
-                      s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                      s.connect(path)
-                      break
-                  except OSError:
-                      time.sleep(1)
-              else:
-                  time.sleep(1)
-          else:
-              raise SystemExit("QMP socket did not become available")
-          s.settimeout(10)
-          f = s.makefile("rwb", buffering=0)
-          greeting = json.loads(f.readline())
-          f.write(b'{"execute":"qmp_capabilities"}\r\n')
-          f.readline()
-          f.write(b'{"execute":"screendump","arguments":{"filename":"out/boot-test/desktop.ppm"}}\r\n')
-          reply = json.loads(f.readline())
-          if "return" not in reply:
-              raise SystemExit("QMP screendump failed: " + repr(reply))
-          s.close()
-          print("Captured QEMU framebuffer to out/boot-test/desktop.ppm")
-          PY
-          test -s out/boot-test/desktop.ppm
-          file out/boot-test/desktop.ppm
-          echo "=== OCR of actual guest display ==="
-          tesseract out/boot-test/desktop.ppm stdout 2>/dev/null | tee out/boot-test/display-ocr.txt
-          if ! grep -qi "Username" out/boot-test/display-ocr.txt; then
-            echo "First-boot account wizard was not visible on the guest display" >&2
-            cat out/boot-test/serial.log >&2 || true
-            exit 1
-          fi
-          echo "=== Serial boot milestones ==="
-          grep -Ei "graphical.target|lightdm|X_SYSTEMD_UNIT_ACTIVE=default.target|Startup finished" out/boot-test/serial.log | tail -n 35 || true
-          echo "=== QEMU display backend log ==="
-          tail -n 40 out/boot-test/qemu.log || true
-          echo "=== Critical boot failures ==="
-          if grep -Ein "Entering emergency mode|You are in emergency mode|Failed to mount.*(sysroot|bootmnt|airootfs)|Cannot find.*airootfs|Unable to mount.*(sysroot|bootmnt)" out/boot-test/serial.log; then
-            echo "Critical live-root mount failure detected"
-            exit 1
-          fi
-          echo "UEFI graphical framebuffer test completed"
-          kill "$QEMU_PID" "$XVFB_PID" 2>/dev/null || true
-
-      - name: Upload boot diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: CU-OS-UEFI-boot-diagnostics
-          path: out/boot-test/
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Upload ISO
-        uses: actions/upload-artifact@v4
-        with:
-          name: CU-OS-0.1.5-EFI-CHECK-x86_64
-          path: out/*.iso
-          if-no-files-found: error
-          retention-days: 14
- | sort || true
-            exit 1
-          fi
-          ISO="$(find out -maxdepth 1 -type f -name '*.iso' | head -n 1)"
-          test -r "$OVMF_CODE"
-          test -r "$OVMF_VARS"
-          test -n "$ISO"
-          mkdir -p out/boot-test
-          cp "$OVMF_VARS" out/boot-test/OVMF_VARS.fd
-
-          # Headless QEMU still exposes its VGA framebuffer through QMP screendump.
-          # Avoid Xvfb/SDL startup dependencies on hosted Ubuntu runners.
-          qemu-system-x86_64 \
-            -machine q35,accel=tcg -cpu max -m 4096 \
-            -drive if=pflash,format=raw,unit=0,readonly=on,file="$OVMF_CODE" \
-            -drive if=pflash,format=raw,unit=1,file=out/boot-test/OVMF_VARS.fd \
-            -cdrom "$ISO" -boot d -vga std -display none \
-            -serial file:out/boot-test/serial.log \
-            -qmp unix:/tmp/cu-os-qmp.sock,server=on,wait=off \
-            -monitor none -no-reboot >out/boot-test/qemu.log 2>&1 &
-          QEMU_PID=$!
-          cleanup() {
-            kill "$QEMU_PID" 2>/dev/null || true
-          }
-          trap cleanup EXIT
-
-          # Observe the guest for up to six minutes, matching the prior boot test.
-          for i in $(seq 1 360); do
-            if ! kill -0 "$QEMU_PID" 2>/dev/null; then
-              echo "QEMU exited before screenshot capture"
-              cat out/boot-test/qemu.log
-              exit 1
-            fi
-            sleep 1
-          done
-
-          # Ask QEMU's display backend for the actual framebuffer.
-          python3 - <<'PY'
-          import json, os, socket, time
-          path = "/tmp/cu-os-qmp.sock"
-          for _ in range(30):
-              if os.path.exists(path):
-                  try:
-                      s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                      s.connect(path)
-                      break
-                  except OSError:
-                      time.sleep(1)
-              else:
-                  time.sleep(1)
-          else:
-              raise SystemExit("QMP socket did not become available")
-          s.settimeout(10)
-          f = s.makefile("rwb", buffering=0)
-          greeting = json.loads(f.readline())
-          f.write(b'{"execute":"qmp_capabilities"}\r\n')
-          f.readline()
-          f.write(b'{"execute":"screendump","arguments":{"filename":"out/boot-test/desktop.ppm"}}\r\n')
-          reply = json.loads(f.readline())
-          if "return" not in reply:
-              raise SystemExit("QMP screendump failed: " + repr(reply))
-          s.close()
-          print("Captured QEMU framebuffer to out/boot-test/desktop.ppm")
-          PY
-          test -s out/boot-test/desktop.ppm
-          file out/boot-test/desktop.ppm
-          echo "=== OCR of actual guest display ==="
-          tesseract out/boot-test/desktop.ppm stdout 2>/dev/null | tee out/boot-test/display-ocr.txt
-          if ! grep -qi "Username" out/boot-test/display-ocr.txt; then
-            echo "First-boot account wizard was not visible on the guest display" >&2
-            cat out/boot-test/serial.log >&2 || true
-            exit 1
-          fi
-          echo "=== Serial boot milestones ==="
-          grep -Ei "graphical.target|lightdm|X_SYSTEMD_UNIT_ACTIVE=default.target|Startup finished" out/boot-test/serial.log | tail -n 35 || true
-          echo "=== QEMU display backend log ==="
-          tail -n 40 out/boot-test/qemu.log || true
-          echo "=== Critical boot failures ==="
-          if grep -Ein "Entering emergency mode|You are in emergency mode|Failed to mount.*(sysroot|bootmnt|airootfs)|Cannot find.*airootfs|Unable to mount.*(sysroot|bootmnt)" out/boot-test/serial.log; then
-            echo "Critical live-root mount failure detected"
-            exit 1
-          fi
-          echo "UEFI graphical framebuffer test completed"
-          kill "$QEMU_PID" "$XVFB_PID" 2>/dev/null || true
-
-      - name: Upload boot diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: CU-OS-UEFI-boot-diagnostics
-          path: out/boot-test/
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Upload ISO
-        uses: actions/upload-artifact@v4
-        with:
-          name: CU-OS-0.1.5-EFI-CHECK-x86_64
-          path: out/*.iso
-          if-no-files-found: error
-          retention-days: 14
- | sort | head -n 1 || true)"
-          OVMF_VARS="$(find /usr/share -type f \\( -iname '*vars*.fd' -o -iname '*vars*.bin' \\) 2>/dev/null | grep -Ei 'ovmf|edk2' | sort | head -n 1 || true)"
-          echo "Selected OVMF_CODE=$OVMF_CODE"
-          echo "Selected OVMF_VARS=$OVMF_VARS"
-          if [ -z "$OVMF_CODE" ] || [ -z "$OVMF_VARS" ]; then
-            echo "Could not locate OVMF firmware. Full firmware inventory:"
-            find /usr/share -type f \\( -iname '*.fd' -o -iname '*.bin' \\) -print 2>/dev/null | sort || true
-            exit 1
-          fi
-          ISO="$(find out -maxdepth 1 -type f -name '*.iso' | head -n 1)"
-          test -r "$OVMF_CODE"
-          test -r "$OVMF_VARS"
-          test -n "$ISO"
-          mkdir -p out/boot-test
-          cp "$OVMF_VARS" out/boot-test/OVMF_VARS.fd
-
-          # Headless QEMU still exposes its VGA framebuffer through QMP screendump.
-          # Avoid Xvfb/SDL startup dependencies on hosted Ubuntu runners.
-          qemu-system-x86_64 \
-            -machine q35,accel=tcg -cpu max -m 4096 \
-            -drive if=pflash,format=raw,unit=0,readonly=on,file="$OVMF_CODE" \
-            -drive if=pflash,format=raw,unit=1,file=out/boot-test/OVMF_VARS.fd \
-            -cdrom "$ISO" -boot d -vga std -display none \
-            -serial file:out/boot-test/serial.log \
-            -qmp unix:/tmp/cu-os-qmp.sock,server=on,wait=off \
-            -monitor none -no-reboot >out/boot-test/qemu.log 2>&1 &
-          QEMU_PID=$!
-          cleanup() {
-            kill "$QEMU_PID" 2>/dev/null || true
-          }
-          trap cleanup EXIT
-
-          # Observe the guest for up to six minutes, matching the prior boot test.
-          for i in $(seq 1 360); do
-            if ! kill -0 "$QEMU_PID" 2>/dev/null; then
-              echo "QEMU exited before screenshot capture"
-              cat out/boot-test/qemu.log
-              exit 1
-            fi
-            sleep 1
-          done
-
-          # Ask QEMU's display backend for the actual framebuffer.
-          python3 - <<'PY'
-          import json, os, socket, time
-          path = "/tmp/cu-os-qmp.sock"
-          for _ in range(30):
-              if os.path.exists(path):
-                  try:
-                      s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                      s.connect(path)
-                      break
-                  except OSError:
-                      time.sleep(1)
-              else:
-                  time.sleep(1)
-          else:
-              raise SystemExit("QMP socket did not become available")
-          s.settimeout(10)
-          f = s.makefile("rwb", buffering=0)
-          greeting = json.loads(f.readline())
-          f.write(b'{"execute":"qmp_capabilities"}\r\n')
-          f.readline()
-          f.write(b'{"execute":"screendump","arguments":{"filename":"out/boot-test/desktop.ppm"}}\r\n')
-          reply = json.loads(f.readline())
-          if "return" not in reply:
-              raise SystemExit("QMP screendump failed: " + repr(reply))
-          s.close()
-          print("Captured QEMU framebuffer to out/boot-test/desktop.ppm")
-          PY
-          test -s out/boot-test/desktop.ppm
-          file out/boot-test/desktop.ppm
-          echo "=== OCR of actual guest display ==="
-          tesseract out/boot-test/desktop.ppm stdout 2>/dev/null | tee out/boot-test/display-ocr.txt
-          if ! grep -qi "Username" out/boot-test/display-ocr.txt; then
-            echo "First-boot account wizard was not visible on the guest display" >&2
-            cat out/boot-test/serial.log >&2 || true
-            exit 1
-          fi
-          echo "=== Serial boot milestones ==="
-          grep -Ei "graphical.target|lightdm|X_SYSTEMD_UNIT_ACTIVE=default.target|Startup finished" out/boot-test/serial.log | tail -n 35 || true
-          echo "=== QEMU display backend log ==="
-          tail -n 40 out/boot-test/qemu.log || true
-          echo "=== Critical boot failures ==="
-          if grep -Ein "Entering emergency mode|You are in emergency mode|Failed to mount.*(sysroot|bootmnt|airootfs)|Cannot find.*airootfs|Unable to mount.*(sysroot|bootmnt)" out/boot-test/serial.log; then
-            echo "Critical live-root mount failure detected"
-            exit 1
-          fi
-          echo "UEFI graphical framebuffer test completed"
-          kill "$QEMU_PID" "$XVFB_PID" 2>/dev/null || true
-
-      - name: Upload boot diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: CU-OS-UEFI-boot-diagnostics
-          path: out/boot-test/
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Upload ISO
-        uses: actions/upload-artifact@v4
-        with:
-          name: CU-OS-0.1.5-EFI-CHECK-x86_64
-          path: out/*.iso
-          if-no-files-found: error
-          retention-days: 14
- | sort | head -n 1 || true)"
-          echo "Selected OVMF_CODE=$OVMF_CODE"
-          echo "Selected OVMF_VARS=$OVMF_VARS"
-          if [ -z "$OVMF_CODE" ] || [ -z "$OVMF_VARS" ]; then
-            echo "Could not locate OVMF firmware. Full firmware inventory:"
-            find /usr/share -type f \\( -iname '*.fd' -o -iname '*.bin' \\) -print 2>/dev/null | sort || true
-            exit 1
-          fi
-          ISO="$(find out -maxdepth 1 -type f -name '*.iso' | head -n 1)"
-          test -r "$OVMF_CODE"
-          test -r "$OVMF_VARS"
-          test -n "$ISO"
-          mkdir -p out/boot-test
-          cp "$OVMF_VARS" out/boot-test/OVMF_VARS.fd
-
-          # Headless QEMU still exposes its VGA framebuffer through QMP screendump.
-          # Avoid Xvfb/SDL startup dependencies on hosted Ubuntu runners.
-          qemu-system-x86_64 \
-            -machine q35,accel=tcg -cpu max -m 4096 \
-            -drive if=pflash,format=raw,unit=0,readonly=on,file="$OVMF_CODE" \
-            -drive if=pflash,format=raw,unit=1,file=out/boot-test/OVMF_VARS.fd \
-            -cdrom "$ISO" -boot d -vga std -display none \
-            -serial file:out/boot-test/serial.log \
-            -qmp unix:/tmp/cu-os-qmp.sock,server=on,wait=off \
-            -monitor none -no-reboot >out/boot-test/qemu.log 2>&1 &
-          QEMU_PID=$!
-          cleanup() {
-            kill "$QEMU_PID" 2>/dev/null || true
-          }
-          trap cleanup EXIT
-
-          # Observe the guest for up to six minutes, matching the prior boot test.
-          for i in $(seq 1 360); do
-            if ! kill -0 "$QEMU_PID" 2>/dev/null; then
-              echo "QEMU exited before screenshot capture"
-              cat out/boot-test/qemu.log
-              exit 1
-            fi
-            sleep 1
-          done
-
-          # Ask QEMU's display backend for the actual framebuffer.
-          python3 - <<'PY'
-          import json, os, socket, time
-          path = "/tmp/cu-os-qmp.sock"
-          for _ in range(30):
-              if os.path.exists(path):
-                  try:
-                      s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                      s.connect(path)
-                      break
-                  except OSError:
-                      time.sleep(1)
-              else:
-                  time.sleep(1)
-          else:
-              raise SystemExit("QMP socket did not become available")
-          s.settimeout(10)
-          f = s.makefile("rwb", buffering=0)
-          greeting = json.loads(f.readline())
-          f.write(b'{"execute":"qmp_capabilities"}\r\n')
-          f.readline()
-          f.write(b'{"execute":"screendump","arguments":{"filename":"out/boot-test/desktop.ppm"}}\r\n')
-          reply = json.loads(f.readline())
-          if "return" not in reply:
-              raise SystemExit("QMP screendump failed: " + repr(reply))
-          s.close()
-          print("Captured QEMU framebuffer to out/boot-test/desktop.ppm")
-          PY
-          test -s out/boot-test/desktop.ppm
-          file out/boot-test/desktop.ppm
-          echo "=== OCR of actual guest display ==="
-          tesseract out/boot-test/desktop.ppm stdout 2>/dev/null | tee out/boot-test/display-ocr.txt
-          if ! grep -qi "Username" out/boot-test/display-ocr.txt; then
-            echo "First-boot account wizard was not visible on the guest display" >&2
-            cat out/boot-test/serial.log >&2 || true
-            exit 1
-          fi
-          echo "=== Serial boot milestones ==="
-          grep -Ei "graphical.target|lightdm|X_SYSTEMD_UNIT_ACTIVE=default.target|Startup finished" out/boot-test/serial.log | tail -n 35 || true
-          echo "=== QEMU display backend log ==="
-          tail -n 40 out/boot-test/qemu.log || true
-          echo "=== Critical boot failures ==="
-          if grep -Ein "Entering emergency mode|You are in emergency mode|Failed to mount.*(sysroot|bootmnt|airootfs)|Cannot find.*airootfs|Unable to mount.*(sysroot|bootmnt)" out/boot-test/serial.log; then
-            echo "Critical live-root mount failure detected"
-            exit 1
-          fi
-          echo "UEFI graphical framebuffer test completed"
-          kill "$QEMU_PID" "$XVFB_PID" 2>/dev/null || true
-
-      - name: Upload boot diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: CU-OS-UEFI-boot-diagnostics
-          path: out/boot-test/
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Upload ISO
-        uses: actions/upload-artifact@v4
-        with:
-          name: CU-OS-0.1.5-EFI-CHECK-x86_64
-          path: out/*.iso
-          if-no-files-found: error
-          retention-days: 14
- | sort | head -n 1 || true)"
-          OVMF_VARS="$(find /usr/share -type f \\( -iname '*vars*.fd' -o -iname '*vars*.bin' \\) 2>/dev/null | grep -Ei 'ovmf|edk2' | sort | head -n 1 || true)"
-          echo "Selected OVMF_CODE=$OVMF_CODE"
-          echo "Selected OVMF_VARS=$OVMF_VARS"
-          if [ -z "$OVMF_CODE" ] || [ -z "$OVMF_VARS" ]; then
-            echo "Could not locate OVMF firmware. Full firmware inventory:"
-            find /usr/share -type f \\( -iname '*.fd' -o -iname '*.bin' \\) -print 2>/dev/null | sort || true
-            exit 1
-          fi
-          ISO="$(find out -maxdepth 1 -type f -name '*.iso' | head -n 1)"
-          test -r "$OVMF_CODE"
-          test -r "$OVMF_VARS"
-          test -n "$ISO"
-          mkdir -p out/boot-test
-          cp "$OVMF_VARS" out/boot-test/OVMF_VARS.fd
-
-          # Headless QEMU still exposes its VGA framebuffer through QMP screendump.
-          # Avoid Xvfb/SDL startup dependencies on hosted Ubuntu runners.
-          qemu-system-x86_64 \
-            -machine q35,accel=tcg -cpu max -m 4096 \
-            -drive if=pflash,format=raw,unit=0,readonly=on,file="$OVMF_CODE" \
-            -drive if=pflash,format=raw,unit=1,file=out/boot-test/OVMF_VARS.fd \
-            -cdrom "$ISO" -boot d -vga std -display none \
-            -serial file:out/boot-test/serial.log \
-            -qmp unix:/tmp/cu-os-qmp.sock,server=on,wait=off \
-            -monitor none -no-reboot >out/boot-test/qemu.log 2>&1 &
-          QEMU_PID=$!
-          cleanup() {
-            kill "$QEMU_PID" 2>/dev/null || true
-          }
-          trap cleanup EXIT
-
-          # Observe the guest for up to six minutes, matching the prior boot test.
-          for i in $(seq 1 360); do
-            if ! kill -0 "$QEMU_PID" 2>/dev/null; then
-              echo "QEMU exited before screenshot capture"
-              cat out/boot-test/qemu.log
-              exit 1
-            fi
-            sleep 1
-          done
-
-          # Ask QEMU's display backend for the actual framebuffer.
-          python3 - <<'PY'
-          import json, os, socket, time
-          path = "/tmp/cu-os-qmp.sock"
-          for _ in range(30):
-              if os.path.exists(path):
-                  try:
-                      s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                      s.connect(path)
-                      break
-                  except OSError:
-                      time.sleep(1)
-              else:
-                  time.sleep(1)
-          else:
-              raise SystemExit("QMP socket did not become available")
-          s.settimeout(10)
-          f = s.makefile("rwb", buffering=0)
-          greeting = json.loads(f.readline())
-          f.write(b'{"execute":"qmp_capabilities"}\r\n')
-          f.readline()
-          f.write(b'{"execute":"screendump","arguments":{"filename":"out/boot-test/desktop.ppm"}}\r\n')
-          reply = json.loads(f.readline())
-          if "return" not in reply:
-              raise SystemExit("QMP screendump failed: " + repr(reply))
-          s.close()
-          print("Captured QEMU framebuffer to out/boot-test/desktop.ppm")
-          PY
-          test -s out/boot-test/desktop.ppm
-          file out/boot-test/desktop.ppm
-          echo "=== OCR of actual guest display ==="
-          tesseract out/boot-test/desktop.ppm stdout 2>/dev/null | tee out/boot-test/display-ocr.txt
-          if ! grep -qi "Username" out/boot-test/display-ocr.txt; then
-            echo "First-boot account wizard was not visible on the guest display" >&2
-            cat out/boot-test/serial.log >&2 || true
-            exit 1
-          fi
-          echo "=== Serial boot milestones ==="
-          grep -Ei "graphical.target|lightdm|X_SYSTEMD_UNIT_ACTIVE=default.target|Startup finished" out/boot-test/serial.log | tail -n 35 || true
-          echo "=== QEMU display backend log ==="
-          tail -n 40 out/boot-test/qemu.log || true
-          echo "=== Critical boot failures ==="
-          if grep -Ein "Entering emergency mode|You are in emergency mode|Failed to mount.*(sysroot|bootmnt|airootfs)|Cannot find.*airootfs|Unable to mount.*(sysroot|bootmnt)" out/boot-test/serial.log; then
-            echo "Critical live-root mount failure detected"
-            exit 1
-          fi
-          echo "UEFI graphical framebuffer test completed"
-          kill "$QEMU_PID" "$XVFB_PID" 2>/dev/null || true
 
       - name: Upload boot diagnostics
         if: always()
