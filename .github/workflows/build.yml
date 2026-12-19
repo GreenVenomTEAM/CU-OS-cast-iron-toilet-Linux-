@@ -104,8 +104,11 @@ jobs:
               # takes over tty1 only when the graphical login manager starts.
               install -d /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d
               printf '%s\n' \
+                '[Unit]' \
+                'After=getty@tty1.service' \
+                'Conflicts=getty@tty1.service' \
                 '[Service]' \
-                'ExecStartPre=/usr/local/bin/cu-os-firstboot' \
+                "ExecStartPre=/usr/bin/bash -c 'if [ ! -e /var/lib/cu-os/firstboot-complete ]; then exec /usr/local/bin/cu-os-firstboot; fi'" \
                 'StandardInput=tty-force' \
                 'StandardOutput=journal+console' \
                 'StandardError=journal+console' \
@@ -116,6 +119,8 @@ jobs:
                 > /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
               echo '=== Validate firstboot systemd drop-in ==='
               cat /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
+              grep -qx '\[Unit\]' /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
+              grep -qx 'Conflicts=getty@tty1.service' /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
               grep -qx '\[Service\]' /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
               grep -qx 'ExecStartPre=/usr/local/bin/cu-os-firstboot' /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
               test -x /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot
