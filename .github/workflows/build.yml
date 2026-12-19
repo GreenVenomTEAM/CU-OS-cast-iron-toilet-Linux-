@@ -91,7 +91,7 @@ jobs:
                   s/[[:space:]]*$/ loglevel=7 rd.debug systemd.log_level=debug systemd.log_target=console systemd.show_status=true udev.log_level=debug console=tty0 console=ttyS0,115200n8/
                 }" {} +
 
-              # Explicitly configure LightDM's GTK greeter and XFCE session.
+              # Explicitly configure the LightDM GTK greeter and XFCE session.
               install -d /tmp/cu-os-profile/airootfs/etc/lightdm
               printf '%s\\n' '[LightDM]' 'minimum-display-number=0' '' '[Seat:*]' 'greeter-session=lightdm-gtk-greeter' 'user-session=xfce' 'xserver-command=X -core' > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
               printf '%s\\n' '[greeter]' 'show-indicators=~host;~spacer;~clock;~session;~power' > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm-gtk-greeter.conf
