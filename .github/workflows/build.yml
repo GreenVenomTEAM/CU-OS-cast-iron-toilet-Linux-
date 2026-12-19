@@ -91,24 +91,79 @@ jobs:
                   s/[[:space:]]*$/ quiet loglevel=3 audit=0 systemd.show_status=false console=ttyS0,115200n8/
                 }" {} +
 
-              # Create an unprivileged live user after packages are installed.
-              # Archiso runs this profile hook inside the completed airootfs.
-              install -d /tmp/cu-os-profile/airootfs/root
-              printf "%s\\n" \
-                "#!/bin/bash" \
-                "set -euo pipefail" \
-                "getent group autologin >/dev/null || groupadd autologin" \
-                "id cuos >/dev/null 2>&1 || useradd --create-home --groups wheel,autologin --shell /bin/bash cuos" \
-                "printf \"%s:%s\\n\" cuos \"$(head -c 32 /dev/urandom | base64)\" | chpasswd" \
-                "install -d -o cuos -g cuos /home/cuos/Desktop" \
-                "test -f /usr/share/xsessions/xfce.desktop" \
-                > /tmp/cu-os-profile/airootfs/root/customize_airootfs.sh
-              chmod 755 /tmp/cu-os-profile/airootfs/root/customize_airootfs.sh
+              # First boot: let the person create their own account and password on a real TTY.
+              # The marker persists on installed systems; live ISO sessions are naturally temporary.
+              install -d /tmp/cu-os-profile/airootfs/usr/local/bin
+              cat > /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot <<'CUOS_FIRSTBOOT'
+              #!/bin/bash
+              set -Eeuo pipefail
+              clear
+              printf "\\n  Welcome to ЧУГУННЫЙ УНИТАЗ Linux\\n"
+              printf "  First-time setup\\n\\n"
+              printf "  Create your user account. Password input will be hidden.\\n\\n"
+              while true; do
+                read -r -p "  Username: " username
+                if [[ ! "$username" =~ ^[a-z_][a-z0-9_-]*$ ]] || [[ "$username" == "root" ]] || [[ "$username" == "nobody" ]]; then
+                  printf "  Invalid username. Use lowercase letters, digits, _ or -, starting with a letter or _.\\n"
+                  continue
+                fi
+                if id "$username" >/dev/null 2>&1; then
+                  printf "  That username already exists. Choose another.\\n"
+                  continue
+                fi
+                break
+              done
+              useradd --create-home --groups wheel --shell /bin/bash "$username"
+              if ! passwd "$username"; then
+                userdel --remove "$username" || true
+                printf "\\n  Password setup failed. Reboot and try again.\\n"
+                exit 1
+              fi
+              install -d -o "$username" -g "$username" "/home/$username/Desktop"
+              install -d /var/lib/cu-os
+              touch /var/lib/cu-os/firstboot-complete
+              printf "\\n  Account created successfully. Starting the desktop...\\n"
+              sleep 2
+              CUOS_FIRSTBOOT
+              chmod 755 /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot
 
-              # Explicitly configure LightDM to autologin the unprivileged live user.
+              install -d /tmp/cu-os-profile/airootfs/etc/systemd/system/graphical.target.wants
+              install -d /tmp/cu-os-profile/airootfs/etc/systemd/system/getty.target.wants
+              ln -sfn /dev/null /tmp/cu-os-profile/airootfs/etc/systemd/system/getty@tty1.service
+              rm -f /tmp/cu-os-profile/airootfs/etc/systemd/system/getty.target.wants/getty@tty1.service
+              cat > /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service <<'CUOS_UNIT'
+              [Unit]
+              Description=CU-OS first boot user setup
+              ConditionPathExists=!/var/lib/cu-os/firstboot-complete
+              After=local-fs.target
+              Before=display-manager.service
+
+              [Service]
+              Type=oneshot
+              ExecStart=/usr/local/bin/cu-os-firstboot
+              StandardInput=tty
+              StandardOutput=tty
+              StandardError=tty
+              TTYPath=/dev/tty1
+              TTYReset=yes
+              TTYVHangup=no
+              TTYVTDisallocate=no
+              UMask=0077
+
+              [Install]
+              WantedBy=graphical.target
+              CUOS_UNIT
+              ln -sfn /etc/systemd/system/cu-os-firstboot.service /tmp/cu-os-profile/airootfs/etc/systemd/system/graphical.target.wants/cu-os-firstboot.service
+
+              # LightDM shows its normal login screen after first-boot account creation.
               install -d /tmp/cu-os-profile/airootfs/etc/lightdm
-              printf "%s\\n" "[LightDM]" "minimum-display-number=0" "" "[Seat:*]" "greeter-session=lightdm-gtk-greeter" "user-session=xfce" "autologin-user=cuos" "autologin-user-timeout=0" "autologin-session=xfce" "autologin-group=autologin" "xserver-command=X -core" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
+              printf "%s\\n" "[LightDM]" "minimum-display-number=0" "" "[Seat:*]" "greeter-session=lightdm-gtk-greeter" "user-session=xfce" "xserver-command=X -core" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
               printf "%s\\n" "[greeter]" "show-indicators=~host;~spacer;~clock;~session;~power" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm-gtk-greeter.conf
+
+              # Allow the account created by first-boot setup to administer the live system.
+              install -d /tmp/cu-os-profile/airootfs/etc/sudoers.d
+              printf "%s\\n" "%wheel ALL=(ALL:ALL) ALL" > /tmp/cu-os-profile/airootfs/etc/sudoers.d/10-cu-os-wheel
+              chmod 440 /tmp/cu-os-profile/airootfs/etc/sudoers.d/10-cu-os-wheel
 
               install -d /tmp/cu-os-profile/airootfs/usr/local/bin
               printf '%s' "$CU_OS_FLUSH_B64" | base64 -d > /tmp/cu-os-profile/airootfs/usr/local/bin/flush
