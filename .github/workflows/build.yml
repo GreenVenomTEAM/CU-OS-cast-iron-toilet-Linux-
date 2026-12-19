@@ -290,7 +290,7 @@ jobs:
             -machine q35,accel=tcg -cpu max -m 4096 \
             -drive if=pflash,format=raw,unit=0,readonly=on,file="$OVMF_CODE" \
             -drive if=pflash,format=raw,unit=1,file=out/boot-test/OVMF_VARS.fd \
-            -cdrom "$ISO" -boot d -vga std -display none \
+            -cdrom "$ISO" -boot d -vga std -display vnc=127.0.0.1:1 \
             -serial file:out/boot-test/serial.log \
             -qmp unix:/tmp/cu-os-qmp.sock,server=on,wait=off \
             -monitor none -no-reboot >out/boot-test/qemu.log 2>&1 &
@@ -337,7 +337,7 @@ jobs:
           test -s out/boot-test/desktop.ppm
           tesseract out/boot-test/desktop.ppm stdout 2>/dev/null | tee out/boot-test/display-ocr.txt
           if ! grep -qi "Username" out/boot-test/display-ocr.txt; then
-            echo "First-boot account wizard was not visible"
+            echo "First-boot account wizard was not detected in the active QEMU framebuffer (VNC display)"
             cat out/boot-test/serial.log || true
             cat out/boot-test/qemu.log || true
             exit 1
