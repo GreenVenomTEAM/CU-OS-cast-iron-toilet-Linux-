@@ -72,12 +72,12 @@ jobs:
               find /tmp/cu-os-profile -type f -name "*.cfg" \
                 -exec sed -i -E "/^[[:space:]]*(linux|linuxefi|APPEND)[[:space:]]/ {
                   s/(^|[[:space:]])quiet([[:space:]]|$)/ /g
-                  s/[[:space:]]*$/ loglevel=7 rd.debug systemd.log_level=debug systemd.log_target=console systemd.show_status=true udev.log_level=debug/
+                  s/[[:space:]]*$/ loglevel=7 rd.debug systemd.log_level=debug systemd.log_target=console systemd.show_status=true udev.log_level=debug console=ttyS0,115200n8/
                 }" {} +
               find /tmp/cu-os-profile -type f -name "*.conf" \
                 -exec sed -i -E "/^[[:space:]]*options[[:space:]]/ {
                   s/(^|[[:space:]])quiet([[:space:]]|$)/ /g
-                  s/[[:space:]]*$/ loglevel=7 rd.debug systemd.log_level=debug systemd.log_target=console systemd.show_status=true udev.log_level=debug/
+                  s/[[:space:]]*$/ loglevel=7 rd.debug systemd.log_level=debug systemd.log_target=console systemd.show_status=true udev.log_level=debug console=ttyS0,115200n8/
                 }" {} +
 
               install -Dm755 /work/flush/flush /tmp/cu-os-profile/airootfs/usr/local/bin/flush
@@ -143,6 +143,41 @@ jobs:
               echo "=== CU-OS Linux entry contents ==="
               mtype -i "$EFI_IMG" ::/loader/entries/01-archiso-linux.conf
             '
+
+      - name: UEFI boot smoke test in QEMU
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 ovmf
+          OVMF_CODE="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_CODE*.fd' | sort | head -n 1)"
+          ISO="$(find out -maxdepth 1 -type f -name '*.iso' | head -n 1)"
+          test -n "$OVMF_CODE"
+          test -n "$ISO"
+          mkdir -p out/boot-test
+          set +e
+          timeout 120s qemu-system-x86_64 \\
+            -machine q35,accel=tcg -cpu max -m 4096 \\
+            -bios "$OVMF_CODE" -cdrom "$ISO" -boot d \\
+            -display none -serial file:out/boot-test/serial.log -monitor none -no-reboot
+          qemu_status=$?
+          set -e
+          echo "QEMU exit status: $qemu_status"
+          echo "=== UEFI serial boot log ==="
+          if [ -f out/boot-test/serial.log ]; then
+            tail -n 250 out/boot-test/serial.log
+          else
+            echo "QEMU did not create a serial log"
+          fi
+          echo "=== Boot failure signatures ==="
+          grep -Ein "ERROR:|failed to mount|device .* not found|unable to find|emergency|rootfs" out/boot-test/serial.log || true
+
+      - name: Upload boot diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CU-OS-UEFI-boot-diagnostics
+          path: out/boot-test/serial.log
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Upload ISO
         uses: actions/upload-artifact@v4
