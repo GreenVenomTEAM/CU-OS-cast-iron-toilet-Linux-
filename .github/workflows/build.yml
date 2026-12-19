@@ -146,6 +146,7 @@ jobs:
 
       - name: UEFI boot smoke test in QEMU
         run: |
+          set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y qemu-system-x86 ovmf
           OVMF_CODE="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_CODE*.fd' | sort | head -n 1)"
@@ -153,19 +154,27 @@ jobs:
           test -n "$OVMF_CODE"
           test -n "$ISO"
           mkdir -p out/boot-test
+          # Let the live system boot for up to 120 seconds. QEMU is expected
+          # to be stopped by timeout after the guest reaches its live session.
           set +e
-          timeout 120s qemu-system-x86_64 -machine q35,accel=tcg -cpu max -m 4096 -bios "$OVMF_CODE" -cdrom "$ISO" -boot d -display none -serial file:out/boot-test/serial.log -monitor none -no-reboot
+          timeout --signal=TERM --kill-after=5s 120s qemu-system-x86_64 -machine q35,accel=tcg -cpu max -m 4096 -bios "$OVMF_CODE" -cdrom "$ISO" -boot d -display none -serial file:out/boot-test/serial.log -monitor none -no-reboot
           qemu_status=$?
           set -e
-          echo "QEMU exit status: $qemu_status"
-          echo "=== UEFI serial boot log ==="
-          if [ -f out/boot-test/serial.log ]; then
-            tail -n 250 out/boot-test/serial.log
-          else
-            echo "QEMU did not create a serial log"
-          fi
+          echo "QEMU exit status: $qemu_status (124 means the 120-second observation window elapsed)"
+          echo "=== UEFI serial boot log (last 250 lines) ==="
+          test -s out/boot-test/serial.log || { echo "Serial log missing or empty"; exit 1; }
+          tail -n 250 out/boot-test/serial.log
           echo "=== Boot failure signatures ==="
-          grep -Ein "ERROR:|failed to mount|device .* not found|unable to find|emergency|rootfs" out/boot-test/serial.log || true
+          if grep -Ein "ERROR:|failed to mount|device .* not found|unable to find|Entering emergency mode|You are in emergency mode" out/boot-test/serial.log; then
+            echo "A boot failure signature was detected"
+            exit 1
+          fi
+          echo "=== Boot milestone check ==="
+          if ! grep -Eiq "Reached target (Graphical Interface|Multi-User System)|Welcome to .*Arch|login:" out/boot-test/serial.log; then
+            echo "The guest did not report reaching a usable live-system milestone"
+            exit 1
+          fi
+          echo "UEFI boot smoke test passed"
 
       - name: Upload boot diagnostics
         if: always()
