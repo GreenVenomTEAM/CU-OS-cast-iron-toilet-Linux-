@@ -101,7 +101,7 @@ jobs:
                 "id cuos >/dev/null 2>&1 || useradd --create-home --groups wheel,autologin --shell /bin/bash cuos" \
                 "passwd --lock cuos" \
                 "install -d -o cuos -g cuos /home/cuos/Desktop" \
-                "if [ ! -f /usr/share/xsessions/xfce.desktop ]; then echo 'XFCE session file missing' >&2; exit 1; fi" \
+                "test -f /usr/share/xsessions/xfce.desktop" \
                 > /tmp/cu-os-profile/airootfs/root/customize_airootfs.sh
               chmod 755 /tmp/cu-os-profile/airootfs/root/customize_airootfs.sh
 
