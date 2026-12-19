@@ -35,7 +35,7 @@ jobs:
             -e "CU_OS_FLUSH_B64=$FLUSH_B64" \
             -e "CU_OS_WELCOME_B64=$WELCOME_B64" \
             -v "$GITHUB_WORKSPACE:/work" \
-            archlinux:latest bash -euxo pipefail -c '
+            archlinux:latest bash -euxo pipefail <<'CUOS_BUILD'
               pacman -Syu --noconfirm
               pacman -S --noconfirm archiso mkinitcpio
               cp -a /usr/share/archiso/configs/releng/. /tmp/cu-os-profile/
@@ -198,7 +198,7 @@ jobs:
               mdir -i "$EFI_IMG" ::/loader/entries
               echo "=== CU-OS Linux entry contents ==="
               mtype -i "$EFI_IMG" ::/loader/entries/01-archiso-linux.conf
-            '
+          CUOS_BUILD
 
       - name: UEFI graphical boot test in QEMU
         run: |
