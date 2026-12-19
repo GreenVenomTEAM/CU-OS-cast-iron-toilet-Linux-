@@ -35,6 +35,7 @@ jobs:
             -e "CU_OS_FLUSH_B64=$FLUSH_B64" \
             -e "CU_OS_WELCOME_B64=$WELCOME_B64" \
             -v "$GITHUB_WORKSPACE:/work" \
+            -v "$GITHUB_WORKSPACE/out:/out" \
             archlinux:latest bash -euxo pipefail <<'CUOS_BUILD'
               pacman -Syu --noconfirm
               pacman -S --noconfirm archiso mkinitcpio
@@ -153,9 +154,11 @@ jobs:
                 pacman -Ql archiso >&2
                 exit 1
               fi
-              /usr/bin/mkarchiso -v -w /tmp/cu-os-work -o /work/out /tmp/cu-os-profile
+              /usr/bin/mkarchiso -v -w /tmp/cu-os-work -o /out /tmp/cu-os-profile
 
-              ISO="$(find /work/out -maxdepth 1 -type f -name '*.iso' | head -n 1)"
+              echo "=== ISO files visible inside build container ==="
+              find /out -maxdepth 1 -type f -name '*.iso' -printf "%p (%s bytes)\\n"
+              ISO="$(find /out -maxdepth 1 -type f -name '*.iso' -print -quit)"
               test -n "$ISO"
               # Extract and inspect the exact initramfs shipped in the ISO.
               # This keeps all diagnostics in GitHub Actions logs; no console scrolling is needed.
@@ -206,6 +209,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y qemu-system-x86 ovmf ovmf-generic tesseract-ocr
           mkdir -p out/boot-test
+          echo "=== ISO files visible on GitHub runner ==="
+          find "$GITHUB_WORKSPACE/out" -maxdepth 1 -type f -name '*.iso' -printf "%p (%s bytes)\\n"
 
           # Resolve firmware paths with Python; avoid fragile nested shell regexes.
           python3 - <<'PY'
@@ -242,7 +247,7 @@ jobs:
           printf 'CODE=[%s]\nVARS=[%s]\n' "$OVMF_CODE" "$OVMF_VARS"
           ls -l "$OVMF_CODE" "$OVMF_VARS" || true
           stat "$OVMF_CODE" "$OVMF_VARS" || true
-          ISO="$(find out -type f -iname '*.iso' -print -quit)"
+          ISO="$(find "$GITHUB_WORKSPACE/out" -maxdepth 1 -type f -iname '*.iso' -print -quit)"
           echo "Selected ISO=[$ISO]"
           echo "=== Workspace output inventory ==="
           find out -maxdepth 3 -type f -printf '%p (%s bytes)\n' | sort || true
