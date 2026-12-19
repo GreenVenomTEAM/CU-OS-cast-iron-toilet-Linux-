@@ -99,7 +99,7 @@ jobs:
                 "set -euo pipefail" \
                 "getent group autologin >/dev/null || groupadd autologin" \
                 "id cuos >/dev/null 2>&1 || useradd --create-home --groups wheel,autologin --shell /bin/bash cuos" \
-                "printf \"%s:%s\\n\" cuos \"$(head -c 32 /dev/urandom | base64)\" | chpasswd" \\
+                "printf \"%s:%s\\n\" cuos \"$(head -c 32 /dev/urandom | base64)\" | chpasswd" \
                 "install -d -o cuos -g cuos /home/cuos/Desktop" \
                 "test -f /usr/share/xsessions/xfce.desktop" \
                 > /tmp/cu-os-profile/airootfs/root/customize_airootfs.sh
