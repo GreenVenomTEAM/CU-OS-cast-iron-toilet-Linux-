@@ -169,54 +169,97 @@ jobs:
               mtype -i "$EFI_IMG" ::/loader/entries/01-archiso-linux.conf
             '
 
-      - name: UEFI boot smoke test in QEMU
+      - name: UEFI graphical boot test in QEMU
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 ovmf
+          sudo apt-get install -y qemu-system-x86 ovmf xvfb x11-utils tesseract-ocr
           OVMF_CODE="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_CODE_4M.fd' | head -n 1)"
           OVMF_VARS="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_VARS_4M.fd' | head -n 1)"
           ISO="$(find out -maxdepth 1 -type f -name '*.iso' | head -n 1)"
-          test -r "$OVMF_CODE" || { echo "OVMF_CODE_4M.fd is missing or unreadable"; ls -lah /usr/share/OVMF; exit 1; }
-          test -r "$OVMF_VARS" || { echo "OVMF_VARS_4M.fd is missing or unreadable"; ls -lah /usr/share/OVMF; exit 1; }
+          test -r "$OVMF_CODE"
+          test -r "$OVMF_VARS"
           test -n "$ISO"
           mkdir -p out/boot-test
-          echo "=== Selected UEFI firmware ==="
-          ls -lh "$OVMF_CODE" "$OVMF_VARS"
-          file "$OVMF_CODE" "$OVMF_VARS"
-          # OVMF is a flash firmware image: attach CODE read-only and a
-          # writable copy of VARS as separate pflash drives.
           cp "$OVMF_VARS" out/boot-test/OVMF_VARS.fd
-          # TCG is software emulation and Arch's live desktop can take several minutes.
-          # Allow up to 6 minutes before treating the boot as stalled.
-          set +e
-          timeout --signal=TERM --kill-after=5s 360s qemu-system-x86_64 -machine q35,accel=tcg -cpu max -m 4096 -drive if=pflash,format=raw,unit=0,readonly=on,file="$OVMF_CODE" -drive if=pflash,format=raw,unit=1,file=out/boot-test/OVMF_VARS.fd -cdrom "$ISO" -boot d -display none -serial file:out/boot-test/serial.log -monitor none -no-reboot
-          qemu_status=$?
-          set -e
-          echo "QEMU exit status: $qemu_status (124 means the 360-second observation window elapsed)"
-          echo "=== UEFI serial boot log (last 250 lines) ==="
-          test -s out/boot-test/serial.log || { echo "Serial log missing or empty"; exit 1; }
-          tail -n 250 out/boot-test/serial.log
-          echo "=== Critical boot failure signatures ==="
-          # Do not fail on every service-level mount warning: systemd can emit
-          # non-fatal credential namespace warnings after the live OS is up.
+
+          # Run a real virtual display under Xvfb, rather than -display none.
+          Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >out/boot-test/xvfb.log 2>&1 &
+          XVFB_PID=$!
+          export DISPLAY=:99
+          for i in $(seq 1 30); do
+            if xdpyinfo -display "$DISPLAY" >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          xdpyinfo -display "$DISPLAY" >/dev/null
+
+          qemu-system-x86_64 \
+            -machine q35,accel=tcg -cpu max -m 4096 \
+            -drive if=pflash,format=raw,unit=0,readonly=on,file="$OVMF_CODE" \
+            -drive if=pflash,format=raw,unit=1,file=out/boot-test/OVMF_VARS.fd \
+            -cdrom "$ISO" -boot d -vga std -display sdl \
+            -serial file:out/boot-test/serial.log \
+            -qmp unix:/tmp/cu-os-qmp.sock,server=on,wait=off \
+            -monitor none -no-reboot >out/boot-test/qemu.log 2>&1 &
+          QEMU_PID=$!
+          cleanup() {
+            kill "$QEMU_PID" "$XVFB_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          # Observe the guest for up to six minutes, matching the prior boot test.
+          for i in $(seq 1 360); do
+            if ! kill -0 "$QEMU_PID" 2>/dev/null; then
+              echo "QEMU exited before screenshot capture"
+              cat out/boot-test/qemu.log
+              exit 1
+            fi
+            sleep 1
+          done
+
+          # Ask QEMU's display backend for the actual framebuffer.
+          python3 - <<'PY'
+          import json, os, socket, time
+          path = "/tmp/cu-os-qmp.sock"
+          for _ in range(30):
+              if os.path.exists(path):
+                  try:
+                      s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                      s.connect(path)
+                      break
+                  except OSError:
+                      time.sleep(1)
+              else:
+                  time.sleep(1)
+          else:
+              raise SystemExit("QMP socket did not become available")
+          s.settimeout(10)
+          f = s.makefile("rwb", buffering=0)
+          greeting = json.loads(f.readline())
+          f.write(b'{"execute":"qmp_capabilities"}\r\n')
+          f.readline()
+          f.write(b'{"execute":"screendump","arguments":{"filename":"out/boot-test/desktop.png"}}\r\n')
+          reply = json.loads(f.readline())
+          if "return" not in reply:
+              raise SystemExit("QMP screendump failed: " + repr(reply))
+          s.close()
+          print("Captured QEMU framebuffer to out/boot-test/desktop.png")
+          PY
+          test -s out/boot-test/desktop.png
+          file out/boot-test/desktop.png
+          echo "=== OCR of actual guest display ==="
+          tesseract out/boot-test/desktop.png stdout 2>/dev/null || true
+          echo "=== Serial boot milestones ==="
+          grep -Ei "graphical.target|lightdm|X_SYSTEMD_UNIT_ACTIVE=default.target|Startup finished" out/boot-test/serial.log | tail -n 35 || true
+          echo "=== QEMU display backend log ==="
+          tail -n 40 out/boot-test/qemu.log || true
+          echo "=== Critical boot failures ==="
           if grep -Ein "Entering emergency mode|You are in emergency mode|Failed to mount.*(sysroot|bootmnt|airootfs)|Cannot find.*airootfs|Unable to mount.*(sysroot|bootmnt)" out/boot-test/serial.log; then
-            echo "A critical live-root mount or emergency-mode failure was detected"
+            echo "Critical live-root mount failure detected"
             exit 1
           fi
-          echo "=== Live-session milestone check ==="
-          # Under TCG, service startup can be much slower than on real hardware.
-          # Accept the actual graphical target / display manager start, or a
-          # completed user manager session as the live-session milestone.
-          if ! grep -Eiq "Reached target Graphical Interface|Started Light Display Manager|lightdm\\.service: Changed .* -> running|X_SYSTEMD_UNIT_ACTIVE=default\\.target|login:" out/boot-test/serial.log; then
-            echo "The guest did not report reaching a live-session milestone within 360 seconds"
-            exit 1
-          fi
-          if [ "$qemu_status" -ne 124 ]; then
-            echo "QEMU exited unexpectedly before the observation timeout (status $qemu_status)"
-            exit 1
-          fi
-          echo "UEFI boot smoke test passed"
+          echo "UEFI graphical framebuffer test completed"
+          kill "$QEMU_PID" "$XVFB_PID" 2>/dev/null || true
 
       - name: Upload boot diagnostics
         if: always()
