@@ -149,15 +149,22 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y qemu-system-x86 ovmf
-          OVMF_CODE="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_CODE*.fd' | sort | head -n 1)"
+          OVMF_CODE="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_CODE_4M.fd' | head -n 1)"
+          OVMF_VARS="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_VARS_4M.fd' | head -n 1)"
           ISO="$(find out -maxdepth 1 -type f -name '*.iso' | head -n 1)"
-          test -n "$OVMF_CODE"
+          test -r "$OVMF_CODE" || { echo "OVMF_CODE_4M.fd is missing or unreadable"; ls -lah /usr/share/OVMF; exit 1; }
+          test -r "$OVMF_VARS" || { echo "OVMF_VARS_4M.fd is missing or unreadable"; ls -lah /usr/share/OVMF; exit 1; }
           test -n "$ISO"
           mkdir -p out/boot-test
-          # Let the live system boot for up to 120 seconds. QEMU is expected
-          # to be stopped by timeout after the guest reaches its live session.
+          echo "=== Selected UEFI firmware ==="
+          ls -lh "$OVMF_CODE" "$OVMF_VARS"
+          file "$OVMF_CODE" "$OVMF_VARS"
+          # OVMF is a flash firmware image: attach CODE read-only and a
+          # writable copy of VARS as separate pflash drives.
+          cp "$OVMF_VARS" out/boot-test/OVMF_VARS.fd
+          # Let the live system boot for up to 180 seconds under TCG.
           set +e
-          timeout --signal=TERM --kill-after=5s 120s qemu-system-x86_64 -machine q35,accel=tcg -cpu max -m 4096 -bios "$OVMF_CODE" -cdrom "$ISO" -boot d -display none -serial file:out/boot-test/serial.log -monitor none -no-reboot
+          timeout --signal=TERM --kill-after=5s 180s qemu-system-x86_64 -machine q35,accel=tcg -cpu max -m 4096 -drive if=pflash,format=raw,unit=0,readonly=on,file="$OVMF_CODE" -drive if=pflash,format=raw,unit=1,file=out/boot-test/OVMF_VARS.fd -cdrom "$ISO" -boot d -display none -serial file:out/boot-test/serial.log -monitor none -no-reboot
           qemu_status=$?
           set -e
           echo "QEMU exit status: $qemu_status (124 means the 120-second observation window elapsed)"
@@ -181,7 +188,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: CU-OS-UEFI-boot-diagnostics
-          path: out/boot-test/serial.log
+          path: out/boot-test/
           if-no-files-found: warn
           retention-days: 7
 
