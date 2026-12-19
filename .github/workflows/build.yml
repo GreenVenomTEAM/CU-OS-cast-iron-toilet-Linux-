@@ -85,7 +85,16 @@ jobs:
               printf '%s\\n' '[LightDM]' 'minimum-display-number=0' '' '[Seat:*]' 'greeter-session=lightdm-gtk-greeter' 'user-session=xfce' 'xserver-command=X -core' > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
               printf '%s\\n' '[greeter]' 'show-indicators=~host;~spacer;~clock;~session;~power' > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm-gtk-greeter.conf
 
-              install -Dm755 /work/flush/flush/flush /tmp/cu-os-profile/airootfs/usr/local/bin/flush
+              # Locate the flush script from the checked-out repository rather than
+              # assuming a particular directory depth.
+              FLUSH_SOURCE="$(find /work/flush -type f -name flush -print -quit)"
+              if [ -z "$FLUSH_SOURCE" ]; then
+                echo "flush executable was not found under /work/flush" >&2
+                find /work/flush -maxdepth 4 -type f -print >&2 || true
+                exit 1
+              fi
+              echo "Using flush executable: $FLUSH_SOURCE"
+              install -Dm755 "$FLUSH_SOURCE" /tmp/cu-os-profile/airootfs/usr/local/bin/flush
               install -Dm644 /work/profile/welcome.txt /tmp/cu-os-profile/airootfs/etc/skel/README-CU-OS.txt
 
               # CU-OS live-session defaults.
