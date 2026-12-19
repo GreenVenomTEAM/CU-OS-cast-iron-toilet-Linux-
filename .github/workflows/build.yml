@@ -117,7 +117,12 @@ jobs:
               ln -sfn /usr/lib/systemd/system/lightdm.service /tmp/cu-os-profile/airootfs/etc/systemd/system/graphical.target.wants/lightdm.service
               ln -sfn /usr/lib/systemd/system/graphical.target /tmp/cu-os-profile/airootfs/etc/systemd/system/default.target
 
-              mkarchiso -v -w /tmp/cu-os-work -o /work/out /tmp/cu-os-profile
+              if [ ! -x /usr/bin/mkarchiso ]; then
+                echo "archiso package did not install /usr/bin/mkarchiso" >&2
+                pacman -Ql archiso >&2
+                exit 1
+              fi
+              /usr/bin/mkarchiso -v -w /tmp/cu-os-work -o /work/out /tmp/cu-os-profile
 
               ISO="$(find /work/out -maxdepth 1 -type f -name '*.iso' | head -n 1)"
               test -n "$ISO"
