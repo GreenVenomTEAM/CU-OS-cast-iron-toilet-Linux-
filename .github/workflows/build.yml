@@ -108,7 +108,7 @@ jobs:
                 'After=getty@tty1.service' \
                 'Conflicts=getty@tty1.service' \
                 '[Service]' \
-                "ExecStartPre=/usr/bin/bash -c 'if [ ! -e /var/lib/cu-os/firstboot-complete ]; then exec /usr/local/bin/cu-os-firstboot; fi'" \
+                "ExecStartPre=/usr/bin/bash -c 'if [ ! -e /var/lib/cu-os/firstboot-complete ]; then exec /usr/bin/bash /usr/local/bin/cu-os-firstboot; fi'" \
                 'StandardInput=tty-force' \
                 'StandardOutput=journal+console' \
                 'StandardError=journal+console' \
@@ -122,8 +122,10 @@ jobs:
               grep -qx '\[Unit\]' /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
               grep -qx 'Conflicts=getty@tty1.service' /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
               grep -qx '\[Service\]' /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
-              grep -q '^ExecStartPre=/usr/bin/bash -c ' /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
-              test -x /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot
+              grep -Fqx "ExecStartPre=/usr/bin/bash -c 'if [ ! -e /var/lib/cu-os/firstboot-complete ]; then exec /usr/bin/bash /usr/local/bin/cu-os-firstboot; fi'" /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
+              test -r /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot
+              head -n 1 /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot | grep -qx '#!/usr/bin/env bash'
+              stat -c 'firstboot mode=%a owner=%U:%G size=%s' /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot
 
               # LightDM shows its normal login screen after first-boot account creation.
               install -d /tmp/cu-os-profile/airootfs/etc/lightdm
