@@ -83,12 +83,12 @@ jobs:
               find /tmp/cu-os-profile -type f -name "*.cfg" \
                 -exec sed -i -E "/^[[:space:]]*(linux|linuxefi|APPEND)[[:space:]]/ {
                   s/(^|[[:space:]])quiet([[:space:]]|$)/ /g
-                  s/[[:space:]]*$/ quiet loglevel=3 systemd.show_status=false console=ttyS0,115200n8/
+                  s/[[:space:]]*$/ quiet loglevel=3 audit=0 systemd.show_status=false console=ttyS0,115200n8/
                 }" {} +
               find /tmp/cu-os-profile -type f -name "*.conf" \
                 -exec sed -i -E "/^[[:space:]]*options[[:space:]]/ {
                   s/(^|[[:space:]])quiet([[:space:]]|$)/ /g
-                  s/[[:space:]]*$/ quiet loglevel=3 systemd.show_status=false console=ttyS0,115200n8/
+                  s/[[:space:]]*$/ quiet loglevel=3 audit=0 systemd.show_status=false console=ttyS0,115200n8/
                 }" {} +
 
               # Create an unprivileged live user after packages are installed.
