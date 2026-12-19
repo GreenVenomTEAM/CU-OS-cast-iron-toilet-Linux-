@@ -238,10 +238,17 @@ jobs:
 
           OVMF_CODE="$(cat out/boot-test/OVMF_CODE.path)"
           OVMF_VARS="$(cat out/boot-test/OVMF_VARS.path)"
-          ISO="$(find out -maxdepth 1 -type f -name '*.iso' -print -quit)"
-          test -r "$OVMF_CODE"
-          test -r "$OVMF_VARS"
-          test -n "$ISO"
+          echo "=== Firmware file checks ==="
+          printf 'CODE=[%s]\nVARS=[%s]\n' "$OVMF_CODE" "$OVMF_VARS"
+          ls -l "$OVMF_CODE" "$OVMF_VARS" || true
+          stat "$OVMF_CODE" "$OVMF_VARS" || true
+          ISO="$(find out -type f -iname '*.iso' -print -quit)"
+          echo "Selected ISO=[$ISO]"
+          echo "=== Workspace output inventory ==="
+          find out -maxdepth 3 -type f -printf '%p (%s bytes)\n' | sort || true
+          if [ ! -r "$OVMF_CODE" ]; then echo "OVMF_CODE is not readable"; exit 1; fi
+          if [ ! -r "$OVMF_VARS" ]; then echo "OVMF_VARS is not readable"; exit 1; fi
+          if [ -z "$ISO" ]; then echo "No ISO found in runner workspace"; exit 1; fi
           cp "$OVMF_VARS" out/boot-test/OVMF_VARS.fd
 
           qemu-system-x86_64 \
