@@ -72,12 +72,12 @@ jobs:
               find /tmp/cu-os-profile -type f -name "*.cfg" \
                 -exec sed -i -E "/^[[:space:]]*(linux|linuxefi|APPEND)[[:space:]]/ {
                   s/(^|[[:space:]])quiet([[:space:]]|$)/ /g
-                  s/[[:space:]]*$/ loglevel=7 rd.debug systemd.log_level=debug systemd.log_target=console systemd.show_status=true udev.log_level=debug console=ttyS0,115200n8/
+                  s/[[:space:]]*$/ loglevel=7 rd.debug systemd.log_level=debug systemd.log_target=console systemd.show_status=true udev.log_level=debug console=tty0 console=ttyS0,115200n8/
                 }" {} +
               find /tmp/cu-os-profile -type f -name "*.conf" \
                 -exec sed -i -E "/^[[:space:]]*options[[:space:]]/ {
                   s/(^|[[:space:]])quiet([[:space:]]|$)/ /g
-                  s/[[:space:]]*$/ loglevel=7 rd.debug systemd.log_level=debug systemd.log_target=console systemd.show_status=true udev.log_level=debug console=ttyS0,115200n8/
+                  s/[[:space:]]*$/ loglevel=7 rd.debug systemd.log_level=debug systemd.log_target=console systemd.show_status=true udev.log_level=debug console=tty0 console=ttyS0,115200n8/
                 }" {} +
 
               install -Dm755 /work/flush/flush /tmp/cu-os-profile/airootfs/usr/local/bin/flush
