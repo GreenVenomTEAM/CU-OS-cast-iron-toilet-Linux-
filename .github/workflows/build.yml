@@ -93,7 +93,7 @@ jobs:
 
               # Explicitly configure the LightDM GTK greeter and XFCE session.
               install -d /tmp/cu-os-profile/airootfs/etc/lightdm
-              printf "%s\\n" "[LightDM]" "minimum-display-number=0" "" "[Seat:*]" "greeter-session=lightdm-gtk-greeter" "user-session=xfce" "xserver-command=X -core" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
+              printf "%s\\n" "[LightDM]" "minimum-display-number=0" "" "[Seat:*]" "greeter-session=lightdm-gtk-greeter" "user-session=xfce" "autologin-user=root" "autologin-user-timeout=0" "autologin-session=xfce" "xserver-command=X -core" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
               printf "%s\\n" "[greeter]" "show-indicators=~host;~spacer;~clock;~session;~power" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm-gtk-greeter.conf
 
               install -d /tmp/cu-os-profile/airootfs/usr/local/bin
@@ -238,7 +238,7 @@ jobs:
           greeting = json.loads(f.readline())
           f.write(b'{"execute":"qmp_capabilities"}\r\n')
           f.readline()
-          f.write(b'{"execute":"screendump","arguments":{"filename":"out/boot-test/desktop.png"}}\r\n')
+          f.write(b'{"execute":"screendump","arguments":{"filename":"out/boot-test/desktop.ppm"}}\r\n')
           reply = json.loads(f.readline())
           if "return" not in reply:
               raise SystemExit("QMP screendump failed: " + repr(reply))
