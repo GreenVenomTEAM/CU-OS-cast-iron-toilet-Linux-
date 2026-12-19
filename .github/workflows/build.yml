@@ -122,7 +122,7 @@ jobs:
               grep -qx '\[Unit\]' /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
               grep -qx 'Conflicts=getty@tty1.service' /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
               grep -qx '\[Service\]' /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
-              grep -qx 'ExecStartPre=/usr/local/bin/cu-os-firstboot' /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
+              grep -q '^ExecStartPre=/usr/bin/bash -c ' /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
               test -x /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot
 
               # LightDM shows its normal login screen after first-boot account creation.
