@@ -206,8 +206,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y qemu-system-x86 ovmf xvfb x11-utils tesseract-ocr
           # Ubuntu runner images package OVMF under different paths/names across releases.
-          OVMF_CODE="$(find /usr/share -type f \\( -iname 'OVMF_CODE_4M.fd' -o -iname 'OVMF_CODE.fd' -o -iname 'OVMF_CODE*.fd' \\) 2>/dev/null | sort | head -n 1)"
-          OVMF_VARS="$(find /usr/share -type f \\( -iname 'OVMF_VARS_4M.fd' -o -iname 'OVMF_VARS.fd' -o -iname 'OVMF_VARS*.fd' \\) 2>/dev/null | sort | head -n 1)"
+          OVMF_CODE="$(find /usr/share -type f \( -iname 'OVMF_CODE_4M.fd' -o -iname 'OVMF_CODE.fd' -o -iname 'OVMF_CODE*.fd' \) 2>/dev/null | sort | head -n 1)"
+          OVMF_VARS="$(find /usr/share -type f \( -iname 'OVMF_VARS_4M.fd' -o -iname 'OVMF_VARS.fd' -o -iname 'OVMF_VARS*.fd' \) 2>/dev/null | sort | head -n 1)"
           if [ -z "$OVMF_CODE" ] || [ -z "$OVMF_VARS" ]; then
             echo "Could not locate separate OVMF CODE/VARS firmware files."
             dpkg -L ovmf || true
