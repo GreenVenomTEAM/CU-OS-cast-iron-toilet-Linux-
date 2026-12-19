@@ -55,7 +55,7 @@ jobs:
                 fi
                 normal_entry_name="${normal_entry##*/}"
                 sed -i -E "s/^title .*/title CU-OS Live System (x86_64, UEFI)/" "$normal_entry"
-                printf "%s\\n" "default $normal_entry_name" "timeout 5" "editor no" > /tmp/cu-os-profile/efiboot/loader/loader.conf
+                printf "%s\n" "default $normal_entry_name" "timeout 5" "editor no" > /tmp/cu-os-profile/efiboot/loader/loader.conf
                 rm -f /tmp/cu-os-profile/efiboot/loader/entries/*speech*linux.conf
                 echo "CU-OS UEFI default entry: $normal_entry_name"
               fi
@@ -75,7 +75,7 @@ jobs:
                   echo "Could not identify the default Syslinux live entry" >&2
                   exit 1
                 fi
-                printf "\\n# CU-OS automatic boot\\nDEFAULT %s\\nPROMPT 0\\nTIMEOUT 1\\n" "$first_label" >> /tmp/cu-os-profile/syslinux/archiso_sys.cfg
+                printf "\n# CU-OS automatic boot\nDEFAULT %s\nPROMPT 0\nTIMEOUT 1\n" "$first_label" >> /tmp/cu-os-profile/syslinux/archiso_sys.cfg
               fi
 
               # Keep kernel command-line arguments on the correct directive.
@@ -100,13 +100,12 @@ jobs:
               # Do not also enable a separate multi-user service: both would compete for tty1.
               rm -f /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service
               rm -f /tmp/cu-os-profile/airootfs/etc/systemd/system/multi-user.target.wants/cu-os-firstboot.service
-              install -d /tmp/cu-os-profile/airootfs/etc/systemd/system/getty.target.wants
-              ln -sfn /dev/null /tmp/cu-os-profile/airootfs/etc/systemd/system/getty@tty1.service
-              rm -f /tmp/cu-os-profile/airootfs/etc/systemd/system/getty.target.wants/getty@tty1.service
+              # Keep the Archiso tty1 getty intact. LightDM's firstboot hook
+              # takes over tty1 only when the graphical login manager starts.
               install -d /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d
-              printf '%s\\n' \
+              printf '%s\n' \
                 '[Service]' \
-                "ExecStartPre=/usr/bin/bash -c 'if [ ! -e /var/lib/cu-os/firstboot-complete ]; then exec /usr/local/bin/cu-os-firstboot; fi'" \
+                'ExecStartPre=/usr/local/bin/cu-os-firstboot' \
                 'StandardInput=tty-force' \
                 'StandardOutput=journal+console' \
                 'StandardError=journal+console' \
@@ -115,16 +114,27 @@ jobs:
                 'TTYVHangup=no' \
                 'TTYVTDisallocate=no' \
                 > /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
-              test -s /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
+              echo '=== Validate firstboot systemd drop-in ==='
+              cat /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
+              grep -qx '\[Service\]' /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
+              grep -qx 'ExecStartPre=/usr/local/bin/cu-os-firstboot' /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
+              test -x /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot
 
               # LightDM shows its normal login screen after first-boot account creation.
               install -d /tmp/cu-os-profile/airootfs/etc/lightdm
-              printf "%s\\n" "[LightDM]" "minimum-display-number=0" "" "[Seat:*]" "greeter-session=lightdm-gtk-greeter" "user-session=xfce" "xserver-command=X -core" "allow-guest=false" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
-              printf "%s\\n" "[greeter]" "hide-users=false" "show-manual-login=false" "show-indicators=~host;~spacer;~clock;~session;~power" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm-gtk-greeter.conf
+              printf "%s\n" "[LightDM]" "minimum-display-number=0" "" "[Seat:*]" "greeter-session=lightdm-gtk-greeter" "user-session=xfce" "xserver-command=X -core" "allow-guest=false" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
+              printf "%s\n" "[greeter]" "hide-users=false" "show-manual-login=false" "show-indicators=~host;~spacer;~clock;~session;~power" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm-gtk-greeter.conf
+
+              echo '=== Validate LightDM configuration lines ==='
+              grep -qx '\[Seat:\*\]' /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
+              grep -qx 'greeter-session=lightdm-gtk-greeter' /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
+              grep -qx 'user-session=xfce' /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
+              grep -qx 'hide-users=false' /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm-gtk-greeter.conf
+              grep -qx 'show-manual-login=false' /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm-gtk-greeter.conf
 
               # Allow the account created by first-boot setup to administer the live system.
               install -d /tmp/cu-os-profile/airootfs/etc/sudoers.d
-              printf "%s\\n" "%wheel ALL=(ALL:ALL) ALL" > /tmp/cu-os-profile/airootfs/etc/sudoers.d/10-cu-os-wheel
+              printf "%s\n" "%wheel ALL=(ALL:ALL) ALL" > /tmp/cu-os-profile/airootfs/etc/sudoers.d/10-cu-os-wheel
               chmod 440 /tmp/cu-os-profile/airootfs/etc/sudoers.d/10-cu-os-wheel
 
               install -d /tmp/cu-os-profile/airootfs/usr/local/bin
@@ -157,7 +167,7 @@ jobs:
               /usr/bin/mkarchiso -v -w /tmp/cu-os-work -o /tmp/cu-os-output /tmp/cu-os-profile
 
               echo "=== ISO files inside build container ==="
-              find /tmp/cu-os-output -maxdepth 2 -type f -printf "%p (%s bytes)\\n" | sort
+              find /tmp/cu-os-output -maxdepth 2 -type f -printf "%p (%s bytes)\n" | sort
               ISO="$(find /tmp/cu-os-output -maxdepth 2 -type f -iname '*.iso' -print -quit)"
               if [ -z "$ISO" ]; then
                 echo "mkarchiso completed but no ISO exists under /tmp/cu-os-output" >&2
@@ -186,7 +196,7 @@ jobs:
                 echo "=== resolve_device IMPLEMENTATION ==="
                 grep -R -n -A 18 -B 4 "resolve_device()" . 2>/dev/null | head -n 80 || true
                 echo "=== INITRAMFS ARCHISO FILES ==="
-                find hooks -maxdepth 1 -type f -name "archiso*" -printf "%f\\n" | sort
+                find hooks -maxdepth 1 -type f -name "archiso*" -printf "%f\n" | sort
               )
               echo "=== UEFI El Torito boot report ==="
               xorriso -indev "$ISO" -report_el_torito as_mkisofs
@@ -213,7 +223,7 @@ jobs:
           docker cp cuos-builder:/tmp/cu-os-output/. "$GITHUB_WORKSPACE/out/"
           docker rm -f cuos-builder
           trap - EXIT
-          find "$GITHUB_WORKSPACE/out" -maxdepth 2 -type f -printf "%p (%s bytes)\\n" | sort
+          find "$GITHUB_WORKSPACE/out" -maxdepth 2 -type f -printf "%p (%s bytes)\n" | sort
           test -n "$(find "$GITHUB_WORKSPACE/out" -maxdepth 1 -type f -iname '*.iso' -print -quit)"
 
       - name: UEFI graphical boot test in QEMU
@@ -223,7 +233,7 @@ jobs:
           sudo apt-get install -y qemu-system-x86 ovmf ovmf-generic tesseract-ocr
           mkdir -p out/boot-test
           echo "=== ISO files visible on GitHub runner ==="
-          find "$GITHUB_WORKSPACE/out" -maxdepth 1 -type f -name '*.iso' -printf "%p (%s bytes)\\n"
+          find "$GITHUB_WORKSPACE/out" -maxdepth 1 -type f -name '*.iso' -printf "%p (%s bytes)\n"
 
           # Resolve firmware paths with Python; avoid fragile nested shell regexes.
           python3 - <<'PY'
