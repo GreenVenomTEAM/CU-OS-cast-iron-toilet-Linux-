@@ -24,12 +24,11 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/out"
           # Extract the tracked script directly from Git so Docker bind-mount
           # behavior for the nested repository directory cannot hide it.
-          git show "$GITHUB_SHA:flush/flush" > "$RUNNER_TEMP/cu-os-flush"
-          chmod 755 "$RUNNER_TEMP/cu-os-flush"
-          test -s "$RUNNER_TEMP/cu-os-flush"
+          git show "$GITHUB_SHA:flush/flush" > "$GITHUB_WORKSPACE/out/cu-os-flush"
+          chmod 755 "$GITHUB_WORKSPACE/out/cu-os-flush"
+          test -s "$GITHUB_WORKSPACE/out/cu-os-flush"
           docker run --rm --privileged \
             -v "$GITHUB_WORKSPACE:/work" \
-            -v "$RUNNER_TEMP/cu-os-flush:/tmp/cu-os-flush:ro" \
             archlinux:latest bash -euxo pipefail -c '
               pacman -Syu --noconfirm
               pacman -S --noconfirm archiso mkinitcpio
@@ -91,7 +90,7 @@ jobs:
               printf '%s\\n' '[LightDM]' 'minimum-display-number=0' '' '[Seat:*]' 'greeter-session=lightdm-gtk-greeter' 'user-session=xfce' 'xserver-command=X -core' > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
               printf '%s\\n' '[greeter]' 'show-indicators=~host;~spacer;~clock;~session;~power' > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm-gtk-greeter.conf
 
-              install -Dm755 /tmp/cu-os-flush /tmp/cu-os-profile/airootfs/usr/local/bin/flush
+              install -Dm755 /work/out/cu-os-flush /tmp/cu-os-profile/airootfs/usr/local/bin/flush
               install -Dm644 /work/profile/welcome.txt /tmp/cu-os-profile/airootfs/etc/skel/README-CU-OS.txt
 
               # CU-OS live-session defaults.
