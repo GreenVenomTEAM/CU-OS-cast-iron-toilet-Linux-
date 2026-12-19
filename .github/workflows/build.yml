@@ -205,13 +205,14 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y qemu-system-x86 ovmf xvfb x11-utils tesseract-ocr
-          # Ubuntu runner images package OVMF under different paths/names across releases.
-          OVMF_CODE="$(find /usr/share -type f \( -iname 'OVMF_CODE_4M.fd' -o -iname 'OVMF_CODE.fd' -o -iname 'OVMF_CODE*.fd' \) 2>/dev/null | sort | head -n 1)"
-          OVMF_VARS="$(find /usr/share -type f \( -iname 'OVMF_VARS_4M.fd' -o -iname 'OVMF_VARS.fd' -o -iname 'OVMF_VARS*.fd' \) 2>/dev/null | sort | head -n 1)"
-          if [ -z "$OVMF_CODE" ] || [ -z "$OVMF_VARS" ]; then
-            echo "Could not locate separate OVMF CODE/VARS firmware files."
-            dpkg -L ovmf || true
-            find /usr/share -iname '*ovmf*' -o -iname '*edk2*' 2>/dev/null | head -n 100
+          # Ubuntu 26.04 splits OVMF into ovmf-generic/amdsev/inteltdx.
+          # The generic package ships these exact 4 MiB firmware paths.
+          OVMF_CODE="/usr/share/OVMF/OVMF_CODE_4M.fd"
+          OVMF_VARS="/usr/share/OVMF/OVMF_VARS_4M.fd"
+          if [ ! -r "$OVMF_CODE" ] || [ ! -r "$OVMF_VARS" ]; then
+            echo "Expected Ubuntu 26.04 OVMF firmware files are missing."
+            dpkg -L ovmf-generic || true
+            find /usr/share -type f -iname '*.fd' -print 2>/dev/null | sort || true
             exit 1
           fi
           ISO="$(find out -maxdepth 1 -type f -name '*.iso' | head -n 1)"
