@@ -31,7 +31,7 @@ jobs:
           git show "$GITHUB_SHA:profile/welcome.txt" > "$RUNNER_TEMP/cu-os-welcome"
           test -s "$RUNNER_TEMP/cu-os-welcome"
           WELCOME_B64="$(base64 -w0 "$RUNNER_TEMP/cu-os-welcome")"
-          docker run --name cuos-builder --privileged \
+          docker run -i --name cuos-builder --privileged \
             -e "CU_OS_FLUSH_B64=$FLUSH_B64" \
             -e "CU_OS_WELCOME_B64=$WELCOME_B64" \
             -v "$GITHUB_WORKSPACE:/work" \
