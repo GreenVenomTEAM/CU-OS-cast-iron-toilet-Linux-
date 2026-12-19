@@ -154,10 +154,7 @@ jobs:
           test -n "$ISO"
           mkdir -p out/boot-test
           set +e
-          timeout 120s qemu-system-x86_64 \\
-            -machine q35,accel=tcg -cpu max -m 4096 \\
-            -bios "$OVMF_CODE" -cdrom "$ISO" -boot d \\
-            -display none -serial file:out/boot-test/serial.log -monitor none -no-reboot
+          timeout 120s qemu-system-x86_64 -machine q35,accel=tcg -cpu max -m 4096 -bios "$OVMF_CODE" -cdrom "$ISO" -boot d -display none -serial file:out/boot-test/serial.log -monitor none -no-reboot
           qemu_status=$?
           set -e
           echo "QEMU exit status: $qemu_status"
