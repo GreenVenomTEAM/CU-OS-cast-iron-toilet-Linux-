@@ -105,6 +105,22 @@ jobs:
               test -L /tmp/cu-os-profile/airootfs/etc/systemd/system/multi-user.target.wants/cu-os-firstboot.service
               test -f /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service
 
+              # Run the account wizard as LightDM's ExecStartPre. This is deliberately
+              # tied to the display manager itself: LightDM cannot show its login
+              # greeter until the wizard has finished on tty1.
+              install -d /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d
+              cat > /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf <<'EOF'
+[Service]
+ExecStartPre=/usr/bin/bash -c 'if [ ! -e /var/lib/cu-os/firstboot-complete ]; then exec /usr/local/bin/cu-os-firstboot; fi'
+StandardInput=tty-force
+StandardOutput=journal+console
+StandardError=journal+console
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=no
+TTYVTDisallocate=no
+EOF
+
               # LightDM shows its normal login screen after first-boot account creation.
               install -d /tmp/cu-os-profile/airootfs/etc/lightdm
               printf "%s\\n" "[LightDM]" "minimum-display-number=0" "" "[Seat:*]" "greeter-session=lightdm-gtk-greeter" "user-session=xfce" "xserver-command=X -core" "allow-guest=false" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
