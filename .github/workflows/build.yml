@@ -221,27 +221,19 @@ jobs:
           mkdir -p out/boot-test
           cp "$OVMF_VARS" out/boot-test/OVMF_VARS.fd
 
-          # Run a real virtual display under Xvfb, rather than -display none.
-          Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >out/boot-test/xvfb.log 2>&1 &
-          XVFB_PID=$!
-          export DISPLAY=:99
-          for i in $(seq 1 30); do
-            if xdpyinfo -display "$DISPLAY" >/dev/null 2>&1; then break; fi
-            sleep 1
-          done
-          xdpyinfo -display "$DISPLAY" >/dev/null
-
+          # Headless QEMU still exposes its VGA framebuffer through QMP screendump.
+          # Avoid Xvfb/SDL startup dependencies on hosted Ubuntu runners.
           qemu-system-x86_64 \
             -machine q35,accel=tcg -cpu max -m 4096 \
             -drive if=pflash,format=raw,unit=0,readonly=on,file="$OVMF_CODE" \
             -drive if=pflash,format=raw,unit=1,file=out/boot-test/OVMF_VARS.fd \
-            -cdrom "$ISO" -boot d -vga std -display sdl \
+            -cdrom "$ISO" -boot d -vga std -display none \
             -serial file:out/boot-test/serial.log \
             -qmp unix:/tmp/cu-os-qmp.sock,server=on,wait=off \
             -monitor none -no-reboot >out/boot-test/qemu.log 2>&1 &
           QEMU_PID=$!
           cleanup() {
-            kill "$QEMU_PID" "$XVFB_PID" 2>/dev/null || true
+            kill "$QEMU_PID" 2>/dev/null || true
           }
           trap cleanup EXIT
 
