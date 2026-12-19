@@ -31,7 +31,7 @@ jobs:
           git show "$GITHUB_SHA:profile/welcome.txt" > "$RUNNER_TEMP/cu-os-welcome"
           test -s "$RUNNER_TEMP/cu-os-welcome"
           WELCOME_B64="$(base64 -w0 "$RUNNER_TEMP/cu-os-welcome")"
-          docker run --rm --privileged \
+          docker run --name cuos-builder --privileged \
             -e "CU_OS_FLUSH_B64=$FLUSH_B64" \
             -e "CU_OS_WELCOME_B64=$WELCOME_B64" \
             -v "$GITHUB_WORKSPACE:/work" \
@@ -153,14 +153,15 @@ jobs:
                 pacman -Ql archiso >&2
                 exit 1
               fi
-              /usr/bin/mkarchiso -v -w /tmp/cu-os-work -o /work/out /tmp/cu-os-profile
+              mkdir -p /tmp/cu-os-output
+              /usr/bin/mkarchiso -v -w /tmp/cu-os-work -o /tmp/cu-os-output /tmp/cu-os-profile
 
-              echo "=== ISO files written directly to runner workspace ==="
-              find /work/out -maxdepth 2 -type f -printf "%p (%s bytes)\\n" | sort
-              ISO="$(find /work/out -maxdepth 2 -type f -iname '*.iso' -print -quit)"
+              echo "=== ISO files inside build container ==="
+              find /tmp/cu-os-output -maxdepth 2 -type f -printf "%p (%s bytes)\\n" | sort
+              ISO="$(find /tmp/cu-os-output -maxdepth 2 -type f -iname '*.iso' -print -quit)"
               if [ -z "$ISO" ]; then
-                echo "mkarchiso completed but no ISO exists under /work/out" >&2
-                ls -la /work/out >&2
+                echo "mkarchiso completed but no ISO exists under /tmp/cu-os-output" >&2
+                ls -la /tmp/cu-os-output >&2
                 exit 1
               fi
               sync
@@ -206,6 +207,14 @@ jobs:
               echo "=== CU-OS Linux entry contents ==="
               mtype -i "$EFI_IMG" ::/loader/entries/01-archiso-linux.conf
           CUOS_BUILD
+          trap 'docker rm -f cuos-builder >/dev/null 2>&1 || true' EXIT
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          echo "=== Copying ISO from build container to runner ==="
+          docker cp cuos-builder:/tmp/cu-os-output/. "$GITHUB_WORKSPACE/out/"
+          docker rm -f cuos-builder
+          trap - EXIT
+          find "$GITHUB_WORKSPACE/out" -maxdepth 2 -type f -printf "%p (%s bytes)\\n" | sort
+          test -n "$(find "$GITHUB_WORKSPACE/out" -maxdepth 1 -type f -iname '*.iso' -print -quit)"
 
       - name: UEFI graphical boot test in QEMU
         run: |
