@@ -162,12 +162,13 @@ jobs:
           # OVMF is a flash firmware image: attach CODE read-only and a
           # writable copy of VARS as separate pflash drives.
           cp "$OVMF_VARS" out/boot-test/OVMF_VARS.fd
-          # Let the live system boot for up to 180 seconds under TCG.
+          # TCG is software emulation and Arch's live desktop can take several minutes.
+          # Allow up to 6 minutes before treating the boot as stalled.
           set +e
-          timeout --signal=TERM --kill-after=5s 180s qemu-system-x86_64 -machine q35,accel=tcg -cpu max -m 4096 -drive if=pflash,format=raw,unit=0,readonly=on,file="$OVMF_CODE" -drive if=pflash,format=raw,unit=1,file=out/boot-test/OVMF_VARS.fd -cdrom "$ISO" -boot d -display none -serial file:out/boot-test/serial.log -monitor none -no-reboot
+          timeout --signal=TERM --kill-after=5s 360s qemu-system-x86_64 -machine q35,accel=tcg -cpu max -m 4096 -drive if=pflash,format=raw,unit=0,readonly=on,file="$OVMF_CODE" -drive if=pflash,format=raw,unit=1,file=out/boot-test/OVMF_VARS.fd -cdrom "$ISO" -boot d -display none -serial file:out/boot-test/serial.log -monitor none -no-reboot
           qemu_status=$?
           set -e
-          echo "QEMU exit status: $qemu_status (124 means the 180-second observation window elapsed)"
+          echo "QEMU exit status: $qemu_status (124 means the 360-second observation window elapsed)"
           echo "=== UEFI serial boot log (last 250 lines) ==="
           test -s out/boot-test/serial.log || { echo "Serial log missing or empty"; exit 1; }
           tail -n 250 out/boot-test/serial.log
@@ -179,11 +180,11 @@ jobs:
             exit 1
           fi
           echo "=== Live-session milestone check ==="
-          # The LightDM greeter runs under its own system user manager. Seeing
-          # that manager reach default.target plus an active session means the
-          # guest got beyond initramfs and into the graphical login session.
-          if ! grep -Eiq "X_SYSTEMD_UNIT_ACTIVE=default.target|Reached target (Graphical Interface|Multi-User System)|login:" out/boot-test/serial.log; then
-            echo "The guest did not report reaching a live-session milestone"
+          # Under TCG, service startup can be much slower than on real hardware.
+          # Accept the actual graphical target / display manager start, or a
+          # completed user manager session as the live-session milestone.
+          if ! grep -Eiq "Reached target Graphical Interface|Started Light Display Manager|lightdm\\.service: Changed .* -> running|X_SYSTEMD_UNIT_ACTIVE=default\\.target|login:" out/boot-test/serial.log; then
+            echo "The guest did not report reaching a live-session milestone within 360 seconds"
             exit 1
           fi
           if [ "$qemu_status" -ne 124 ]; then
