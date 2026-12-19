@@ -156,10 +156,25 @@ jobs:
               fi
               /usr/bin/mkarchiso -v -w /tmp/cu-os-work -o /out /tmp/cu-os-profile
 
-              echo "=== ISO files visible inside build container ==="
-              find /out -maxdepth 1 -type f -name '*.iso' -printf "%p (%s bytes)\\n"
-              ISO="$(find /out -maxdepth 1 -type f -name '*.iso' -print -quit)"
-              test -n "$ISO"
+              echo "=== Build container output inventory ==="
+              find /out -maxdepth 2 -type f -printf "%p (%s bytes)\\n" | sort
+              ISO="$(find /out -maxdepth 2 -type f -iname '*.iso' -print -quit)"
+              if [ -z "$ISO" ]; then
+                echo "mkarchiso completed but no ISO exists under /out" >&2
+                ls -la /out >&2
+                exit 1
+              fi
+
+              # Explicitly copy the completed image into the repository bind mount.
+              # This avoids relying on the nested /out bind mount being propagated
+              # back to the GitHub runner.
+              mkdir -p /work/out
+              cp -f "$ISO" /work/out/
+              sync
+              echo "=== ISO files visible through repository mount ==="
+              find /work/out -maxdepth 1 -type f -iname '*.iso' -printf "%p (%s bytes)\\n"
+              test -n "$(find /work/out -maxdepth 1 -type f -iname '*.iso' -print -quit)"
+              ISO="$(find /work/out -maxdepth 1 -type f -iname '*.iso' -print -quit)"
               # Extract and inspect the exact initramfs shipped in the ISO.
               # This keeps all diagnostics in GitHub Actions logs; no console scrolling is needed.
               INITRAMFS="/tmp/cu-os-initramfs.img"
