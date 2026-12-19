@@ -91,19 +91,81 @@ jobs:
                   s/[[:space:]]*$/ quiet loglevel=3 audit=0 systemd.show_status=false console=ttyS0,115200n8/
                 }" {} +
 
-              # First boot: let the person create their own account and password on a real TTY.
-              # The marker persists on installed systems; live ISO sessions are naturally temporary.
+              # First boot account wizard. Both passwords are chosen by the person at the keyboard.
               install -d /tmp/cu-os-profile/airootfs/usr/local/bin
-              printf '%s' 'IyEvYmluL2Jhc2gKc2V0IC1FZXVvIHBpcGVmYWlsCmNsZWFyCnByaW50ZiAiXG4gIFdlbGNvbWUgdG8g0KfQo9CT0KPQndCd0KvQmSDQo9Cd0JjQotCQ0JcgTGludXhcbiIKcHJpbnRmICIgIEZpcnN0LXRpbWUgc2V0dXBcblxuIgpwcmludGYgIiAgQ3JlYXRlIHlvdXIgdXNlciBhY2NvdW50LiBQYXNzd29yZCBpbnB1dCB3aWxsIGJlIGhpZGRlbi5cblxuIgp3aGlsZSB0cnVlOyBkbwogIHJlYWQgLXIgLXAgIiAgVXNlcm5hbWU6ICIgdXNlcm5hbWUKICBpZiBbWyAhICIkdXNlcm5hbWUiID1+IF5bYS16X11bYS16MC05Xy1dKiQgXV0gfHwgW1sgIiR1c2VybmFtZSIgPT0gInJvb3QiIF1dIHx8IFtbICIkdXNlcm5hbWUiID09ICJub2JvZHkiIF1dIHx8IFtbICIkdXNlcm5hbWUiID09ICJndWVzdCIgXV07IHRoZW4KICAgIHByaW50ZiAiICBJbnZhbGlkIHVzZXJuYW1lLiBVc2UgbG93ZXJjYXNlIGxldHRlcnMsIGRpZ2l0cywgXyBvciAtLCBzdGFydGluZyB3aXRoIGEgbGV0dGVyIG9yIF8uXG4iCiAgICBjb250aW51ZQogIGZpCiAgaWYgaWQgIiR1c2VybmFtZSIgPi9kZXYvbnVsbCAyPiYxOyB0aGVuCiAgICBwcmludGYgIiAgVGhhdCB1c2VybmFtZSBhbHJlYWR5IGV4aXN0cy4gQ2hvb3NlIGFub3RoZXIuXG4iCiAgICBjb250aW51ZQogIGZpCiAgYnJlYWsKZG9uZQp1c2VyYWRkIC0tY3JlYXRlLWhvbWUgLS1ncm91cHMgd2hlZWwgLS1zaGVsbCAvYmluL2Jhc2ggIiR1c2VybmFtZSIKaWYgISBwYXNzd2QgIiR1c2VybmFtZSI7IHRoZW4KICB1c2VyZGVsIC0tcmVtb3ZlICIkdXNlcm5hbWUiIHx8IHRydWUKICBwcmludGYgIlxuICBQYXNzd29yZCBzZXR1cCBmYWlsZWQuIFJlYm9vdCBhbmQgdHJ5IGFnYWluLlxuIgogIGV4aXQgMQpmaQppbnN0YWxsIC1kIC1vICIkdXNlcm5hbWUiIC1nICIkdXNlcm5hbWUiICIvaG9tZS8kdXNlcm5hbWUvRGVza3RvcCIKIyBDcmVhdGUgYSBzZXBhcmF0ZSwgdW5wcml2aWxlZ2VkIGd1ZXN0IGFjY291bnQgZm9yIHRoZSBsb2dpbiBzY3JlZW4uCnVzZXJhZGQgLS1jcmVhdGUtaG9tZSAtLXNoZWxsIC9iaW4vYmFzaCBndWVzdApwcmludGYgJyVzOiVzXG4nIGd1ZXN0IGd1ZXN0IHwgY2hwYXNzd2QKY2htb2QgNzAwIC9ob21lL2d1ZXN0Cmluc3RhbGwgLWQgLW8gZ3Vlc3QgLWcgZ3Vlc3QgL2hvbWUvZ3Vlc3QvRGVza3RvcAppbnN0YWxsIC1kIC92YXIvbGliL2N1LW9zCnRvdWNoIC92YXIvbGliL2N1LW9zL2ZpcnN0Ym9vdC1jb21wbGV0ZQpwcmludGYgIlxuICBBY2NvdW50IGNyZWF0ZWQgc3VjY2Vzc2Z1bGx5LiBTdGFydGluZyB0aGUgZGVza3RvcC4uLlxuIgpzbGVlcCAyCg==' | base64 -d > /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot
-
+              cat > /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot <<'CUOS_SCRIPT'
+              #!/usr/bin/env bash
+              set -Eeuo pipefail
+              clear
+              printf '\\n  Welcome to ЧУГУННЫЙ УНИТАЗ Linux\\n'
+              printf '  First boot account setup\\n\\n'
+              printf '  Create your personal administrator account\\n'
+              printf '  and a separate, unprivileged guest account.\\n'
+              printf '  Passwords are entered invisibly and chosen by you.\\n\\n'
+              while true; do
+                read -r -p '  Username: ' username
+                if [[ ! "$username" =~ ^[a-z_][a-z0-9_-]*$ ]] || [[ "$username" == root || "$username" == nobody || "$username" == guest ]]; then
+                  echo '  Invalid username. Use lowercase letters, digits, _ or -; do not use root/guest.'
+                  continue
+                fi
+                if id "$username" >/dev/null 2>&1; then
+                  echo '  That username already exists. Choose another.'
+                  continue
+                fi
+                break
+              done
+              useradd --create-home --groups wheel --shell /bin/bash "$username"
+              if ! passwd "$username"; then
+                userdel --remove "$username" || true
+                echo 'Password setup failed. Reboot and try again.'
+                exit 1
+              fi
+              useradd --create-home --shell /bin/bash guest
+              chmod 700 /home/guest
+              printf '\\n  Now choose a password for the guest account.\\n'
+              if ! passwd guest; then
+                userdel --remove guest || true
+                userdel --remove "$username" || true
+                echo 'Guest password setup failed. Reboot and try again.'
+                exit 1
+              fi
+              install -d -o "$username" -g "$username" "/home/$username/Desktop"
+              install -d -o guest -g guest /home/guest/Desktop
+              install -d /var/lib/cu-os
+              touch /var/lib/cu-os/firstboot-complete
+              chmod 600 /var/lib/cu-os/firstboot-complete
+              printf '\\n  Accounts created. The desktop login screen will start now.\\n'
+              sleep 3
+              CUOS_SCRIPT
               chmod 755 /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot
 
               install -d /tmp/cu-os-profile/airootfs/etc/systemd/system/graphical.target.wants
               install -d /tmp/cu-os-profile/airootfs/etc/systemd/system/getty.target.wants
               ln -sfn /dev/null /tmp/cu-os-profile/airootfs/etc/systemd/system/getty@tty1.service
               rm -f /tmp/cu-os-profile/airootfs/etc/systemd/system/getty.target.wants/getty@tty1.service
-              printf '%s' 'W1VuaXRdCkRlc2NyaXB0aW9uPUNVLU9TIGZpcnN0IGJvb3QgdXNlciBzZXR1cApDb25kaXRpb25QYXRoRXhpc3RzPSEvdmFyL2xpYi9jdS1vcy9maXJzdGJvb3QtY29tcGxldGUKQWZ0ZXI9bG9jYWwtZnMudGFyZ2V0CkJlZm9yZT1kaXNwbGF5LW1hbmFnZXIuc2VydmljZQoKW1NlcnZpY2VdClR5cGU9b25lc2hvdApFeGVjU3RhcnQ9L3Vzci9sb2NhbC9iaW4vY3Utb3MtZmlyc3Rib290ClN0YW5kYXJkSW5wdXQ9dHR5ClN0YW5kYXJkT3V0cHV0PXR0eQpTdGFuZGFyZEVycm9yPXR0eQpUVFlQYXRoPS9kZXYvdHR5MQpUVFlSZXNldD15ZXMKVFRZVkhhbmd1cD1ubwpUVFlWVERpc2FsbG9jYXRlPW5vClVNYXNrPTAwNzcKCltJbnN0YWxsXQpXYW50ZWRCeT1ncmFwaGljYWwudGFyZ2V0Cg==' | base64 -d > /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service
+              cat > /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service <<'CUOS_UNIT'
+              [Unit]
+              Description=CU-OS first boot account setup
+              ConditionPathExists=!/var/lib/cu-os/firstboot-complete
+              After=local-fs.target systemd-user-sessions.service
+              Before=lightdm.service display-manager.service
+              Conflicts=getty@tty1.service
 
+              [Service]
+              Type=oneshot
+              ExecStart=/usr/local/bin/cu-os-firstboot
+              StandardInput=tty-force
+              StandardOutput=tty
+              StandardError=tty
+              TTYPath=/dev/tty1
+              TTYReset=yes
+              TTYVHangup=no
+              TTYVTDisallocate=no
+              UMask=0077
+
+              [Install]
+              WantedBy=graphical.target
+              CUOS_UNIT
               ln -sfn /etc/systemd/system/cu-os-firstboot.service /tmp/cu-os-profile/airootfs/etc/systemd/system/graphical.target.wants/cu-os-firstboot.service
 
               # LightDM shows its normal login screen after first-boot account creation.
@@ -268,7 +330,12 @@ jobs:
           test -s out/boot-test/desktop.ppm
           file out/boot-test/desktop.ppm
           echo "=== OCR of actual guest display ==="
-          tesseract out/boot-test/desktop.ppm stdout 2>/dev/null || true
+          tesseract out/boot-test/desktop.ppm stdout 2>/dev/null | tee out/boot-test/display-ocr.txt
+          if ! grep -qi "Username" out/boot-test/display-ocr.txt; then
+            echo "First-boot account wizard was not visible on the guest display" >&2
+            cat out/boot-test/serial.log >&2 || true
+            exit 1
+          fi
           echo "=== Serial boot milestones ==="
           grep -Ei "graphical.target|lightdm|X_SYSTEMD_UNIT_ACTIVE=default.target|Startup finished" out/boot-test/serial.log | tail -n 35 || true
           echo "=== QEMU display backend log ==="
