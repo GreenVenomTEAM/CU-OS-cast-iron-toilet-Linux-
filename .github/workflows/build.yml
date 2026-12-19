@@ -80,6 +80,22 @@ jobs:
                   s/[[:space:]]*$/ loglevel=7 rd.debug systemd.log_level=debug systemd.log_target=console systemd.show_status=true udev.log_level=debug console=tty0 console=ttyS0,115200n8/
                 }" {} +
 
+              # Explicitly configure LightDM's GTK greeter and XFCE session.
+              # Archiso's minimal live profile does not guarantee a usable default greeter.
+              install -Dm644 /dev/stdin /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf <<'LIGHTDM_EOF'
+[LightDM]
+minimum-display-number=0
+
+[Seat:*]
+greeter-session=lightdm-gtk-greeter
+user-session=xfce
+xserver-command=X -core
+LIGHTDM_EOF
+              install -Dm644 /dev/stdin /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm-gtk-greeter.conf <<'GREETER_EOF'
+[ greeter ]
+show-indicators=~host;~spacer;~clock;~session;~power
+GREETER_EOF
+
               install -Dm755 /work/flush/flush /tmp/cu-os-profile/airootfs/usr/local/bin/flush
               install -Dm644 /work/profile/welcome.txt /tmp/cu-os-profile/airootfs/etc/skel/README-CU-OS.txt
 
