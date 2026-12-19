@@ -35,7 +35,6 @@ jobs:
             -e "CU_OS_FLUSH_B64=$FLUSH_B64" \
             -e "CU_OS_WELCOME_B64=$WELCOME_B64" \
             -v "$GITHUB_WORKSPACE:/work" \
-            -v "$GITHUB_WORKSPACE/out:/out" \
             archlinux:latest bash -euxo pipefail <<'CUOS_BUILD'
               pacman -Syu --noconfirm
               pacman -S --noconfirm archiso mkinitcpio
@@ -154,27 +153,17 @@ jobs:
                 pacman -Ql archiso >&2
                 exit 1
               fi
-              /usr/bin/mkarchiso -v -w /tmp/cu-os-work -o /out /tmp/cu-os-profile
+              /usr/bin/mkarchiso -v -w /tmp/cu-os-work -o /work/out /tmp/cu-os-profile
 
-              echo "=== Build container output inventory ==="
-              find /out -maxdepth 2 -type f -printf "%p (%s bytes)\\n" | sort
-              ISO="$(find /out -maxdepth 2 -type f -iname '*.iso' -print -quit)"
+              echo "=== ISO files written directly to runner workspace ==="
+              find /work/out -maxdepth 2 -type f -printf "%p (%s bytes)\\n" | sort
+              ISO="$(find /work/out -maxdepth 2 -type f -iname '*.iso' -print -quit)"
               if [ -z "$ISO" ]; then
-                echo "mkarchiso completed but no ISO exists under /out" >&2
-                ls -la /out >&2
+                echo "mkarchiso completed but no ISO exists under /work/out" >&2
+                ls -la /work/out >&2
                 exit 1
               fi
-
-              # Explicitly copy the completed image into the repository bind mount.
-              # This avoids relying on the nested /out bind mount being propagated
-              # back to the GitHub runner.
-              mkdir -p /work/out
-              cp -f "$ISO" /work/out/
               sync
-              echo "=== ISO files visible through repository mount ==="
-              find /work/out -maxdepth 1 -type f -iname '*.iso' -printf "%p (%s bytes)\\n"
-              test -n "$(find /work/out -maxdepth 1 -type f -iname '*.iso' -print -quit)"
-              ISO="$(find /work/out -maxdepth 1 -type f -iname '*.iso' -print -quit)"
               # Extract and inspect the exact initramfs shipped in the ISO.
               # This keeps all diagnostics in GitHub Actions logs; no console scrolling is needed.
               INITRAMFS="/tmp/cu-os-initramfs.img"
