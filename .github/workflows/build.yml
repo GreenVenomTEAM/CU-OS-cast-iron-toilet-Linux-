@@ -91,9 +91,23 @@ jobs:
                   s/[[:space:]]*$/ loglevel=7 rd.debug systemd.log_level=debug systemd.log_target=console systemd.show_status=true udev.log_level=debug console=tty0 console=ttyS0,115200n8/
                 }" {} +
 
-              # Explicitly configure the LightDM GTK greeter and XFCE session.
+              # Create an unprivileged live user after packages are installed.
+              # Archiso runs this profile hook inside the completed airootfs.
+              install -d /tmp/cu-os-profile/airootfs/root
+              printf "%s\\n" \
+                "#!/bin/bash" \
+                "set -euo pipefail" \
+                "getent group autologin >/dev/null || groupadd autologin" \
+                "id cuos >/dev/null 2>&1 || useradd --create-home --groups wheel,autologin --shell /bin/bash cuos" \
+                "passwd --lock cuos" \
+                "install -d -o cuos -g cuos /home/cuos/Desktop" \
+                "if [ ! -f /usr/share/xsessions/xfce.desktop ]; then echo 'XFCE session file missing' >&2; exit 1; fi" \
+                > /tmp/cu-os-profile/airootfs/root/customize_airootfs.sh
+              chmod 755 /tmp/cu-os-profile/airootfs/root/customize_airootfs.sh
+
+              # Explicitly configure LightDM to autologin the unprivileged live user.
               install -d /tmp/cu-os-profile/airootfs/etc/lightdm
-              printf "%s\\n" "[LightDM]" "minimum-display-number=0" "" "[Seat:*]" "greeter-session=lightdm-gtk-greeter" "user-session=xfce" "autologin-user=root" "autologin-user-timeout=0" "autologin-session=xfce" "xserver-command=X -core" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
+              printf "%s\\n" "[LightDM]" "minimum-display-number=0" "" "[Seat:*]" "greeter-session=lightdm-gtk-greeter" "user-session=xfce" "autologin-user=cuos" "autologin-user-timeout=0" "autologin-session=xfce" "autologin-group=autologin" "xserver-command=X -core" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
               printf "%s\\n" "[greeter]" "show-indicators=~host;~spacer;~clock;~session;~power" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm-gtk-greeter.conf
 
               install -d /tmp/cu-os-profile/airootfs/usr/local/bin
@@ -243,12 +257,12 @@ jobs:
           if "return" not in reply:
               raise SystemExit("QMP screendump failed: " + repr(reply))
           s.close()
-          print("Captured QEMU framebuffer to out/boot-test/desktop.png")
+          print("Captured QEMU framebuffer to out/boot-test/desktop.ppm")
           PY
-          test -s out/boot-test/desktop.png
-          file out/boot-test/desktop.png
+          test -s out/boot-test/desktop.ppm
+          file out/boot-test/desktop.ppm
           echo "=== OCR of actual guest display ==="
-          tesseract out/boot-test/desktop.png stdout 2>/dev/null || true
+          tesseract out/boot-test/desktop.ppm stdout 2>/dev/null || true
           echo "=== Serial boot milestones ==="
           grep -Ei "graphical.target|lightdm|X_SYSTEMD_UNIT_ACTIVE=default.target|Startup finished" out/boot-test/serial.log | tail -n 35 || true
           echo "=== QEMU display backend log ==="
