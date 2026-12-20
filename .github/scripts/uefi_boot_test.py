@@ -102,17 +102,13 @@ try:
     q.type_text("cuosqa2026")
     q.enter()
 
-    wait_for(r"Now choose a password for the guest account", "guest account setup")
-    wait_for(r"N[e][uw] password\s*:", "guest password prompt")
-    q.type_text("guestqa2026")
-    q.enter()
-    wait_for(r"Retype", "guest password confirmation")
-    q.type_text("guestqa2026")
-    q.enter()
+    # Guest is intentionally passwordless: there must be no second passwd prompt.
+    # Wait directly for completion; a guest-password prompt is a regression.
+    completed = wait_for(r"Accounts created", "firstboot account creation complete", timeout=240)
+    if re.search(r"guest account|guest password|choose a password", completed, re.IGNORECASE):
+        raise RuntimeError("Firstboot unexpectedly displayed guest-password instructions")
 
-    # Wait until the wizard has finished and LightDM has had time to
-    # switch from tty1 to its greeter before sending the CI login.
-    wait_for(r"Accounts created", "firstboot account creation complete", timeout=240)
+    # Wait until LightDM has switched from tty1 to its greeter before CI login.
     time.sleep(10)
     print("=== DISPLAY BEFORE TEST LOGIN ===")
     print(q.screenshot()[:1800])
