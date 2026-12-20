@@ -83,12 +83,12 @@ jobs:
               find /tmp/cu-os-profile -type f -name "*.cfg" \
                 -exec sed -i -E "/^[[:space:]]*(linux|linuxefi|APPEND)[[:space:]]/ {
                   s/(^|[[:space:]])quiet([[:space:]]|$)/ /g
-                  s/[[:space:]]*$/ quiet loglevel=3 audit=0 systemd.show_status=false console=ttyS0,115200n8/
+                  s/[[:space:]]*$/ quiet loglevel=3 audit=0 systemd.show_status=false console=tty0 console=ttyS0,115200n8/
                 }" {} +
               find /tmp/cu-os-profile -type f -name "*.conf" \
                 -exec sed -i -E "/^[[:space:]]*options[[:space:]]/ {
                   s/(^|[[:space:]])quiet([[:space:]]|$)/ /g
-                  s/[[:space:]]*$/ quiet loglevel=3 audit=0 systemd.show_status=false console=ttyS0,115200n8/
+                  s/[[:space:]]*$/ quiet loglevel=3 audit=0 systemd.show_status=false console=tty0 console=ttyS0,115200n8/
                 }" {} +
 
               # First boot setup: the user chooses both account passwords.
@@ -108,10 +108,11 @@ jobs:
                 'After=getty@tty1.service' \
                 'Conflicts=getty@tty1.service' \
                 '[Service]' \
+                'TimeoutStartSec=infinity' \
                 "ExecStartPre=/usr/bin/bash -c 'if [ ! -e /var/lib/cu-os/firstboot-complete ]; then exec /usr/bin/bash /usr/local/bin/cu-os-firstboot; fi'" \
                 'StandardInput=tty-force' \
-                'StandardOutput=journal+console' \
-                'StandardError=journal+console' \
+                'StandardOutput=tty' \
+                'StandardError=tty' \
                 'TTYPath=/dev/tty1' \
                 'TTYReset=yes' \
                 'TTYVHangup=no' \
