@@ -122,25 +122,40 @@ try:
     # for a logged-in desktop.
     deadline = time.time() + 240
     last = ""
+    stable_desktop_frames = 0
     while time.time() < deadline:
         last = q.screenshot()
-        greeter_visible = re.search(r"Log\s*In|Select\s*User|Password", last, re.IGNORECASE)
+        greeter_visible = re.search(
+            r"Log\\s*In|Select\\s*User|Password", last, re.IGNORECASE
+        )
         panel_visible = re.search(r"archiso", last, re.IGNORECASE)
-        if panel_visible and not greeter_visible:
-            shutil.copy2(SCREEN, "out/boot-test/post-login.ppm")
-            Path("out/boot-test/post-login-ocr.txt").write_text(last)
-            print("SUCCESS: LightDM greeter disappeared and the XFCE session panel is visible.")
-            print(last[:1800])
-            break
+        # A panel hostname alone is also present on the LightDM greeter.
+        # Require a desktop-only label as independent evidence of an XFCE session.
+        desktop_marker = re.search(
+            r"\\b(Home|Trash|File\\s+System|Applications|Terminal)\\b",
+            last, re.IGNORECASE
+        )
+        if panel_visible and desktop_marker and not greeter_visible:
+            stable_desktop_frames += 1
+            if stable_desktop_frames >= 3:
+                shutil.copy2(SCREEN, "out/boot-test/post-login.ppm")
+                Path("out/boot-test/post-login-ocr.txt").write_text(last)
+                print("SUCCESS: XFCE desktop markers persisted for three consecutive screenshots.")
+                print(last[:1800])
+                break
+        else:
+            stable_desktop_frames = 0
         time.sleep(3)
     else:
         shutil.copy2(SCREEN, "out/boot-test/post-login-timeout.ppm")
         Path("out/boot-test/post-login-timeout-ocr.txt").write_text(last)
         raise RuntimeError(
-            "LightDM did not transition to an authenticated XFCE session. "
-            "Last screen OCR:\n" + last + "\nSerial tail:\n" +
+            "Could not verify an authenticated XFCE desktop. "
+            "Required: archiso panel label plus a desktop-only label "
+            "(Home/Trash/File System/Applications/Terminal), with no LightDM greeter text. "
+            "Last screen OCR:\\n" + last + "\\nSerial tail:\\n" +
             (SERIAL.read_text(errors="replace")[-10000:] if SERIAL.exists() else "missing")
         )
-    print("SUCCESS: firstboot completed, LightDM accepted the test login, and XFCE desktop is visible.")
+    print("SUCCESS: firstboot completed and a persistent XFCE desktop was detected.")
 finally:
     q.close()

@@ -59,6 +59,17 @@ jobs:
                 printf "%s\n" "default $normal_entry_name" "timeout 5" "editor yes" > /tmp/cu-os-profile/efiboot/loader/loader.conf
                 rm -f /tmp/cu-os-profile/efiboot/loader/entries/*speech*linux.conf
                 echo "CU-OS UEFI default entry: $normal_entry_name"
+
+                # Keep the normal entry KMS-enabled. Provide nomodeset only as
+                # an explicitly selectable fallback for diagnosing framebuffer issues.
+                diagnostic_entry=/tmp/cu-os-profile/efiboot/loader/entries/02-cu-os-diagnostic.conf
+                cp "$normal_entry" "$diagnostic_entry"
+                sed -i -E \
+                  -e "s/^title .*/title CU-OS Diagnostic (nomodeset)/" \
+                  -e "s/^options (.*)$/options \\1 nomodeset/" \
+                  "$diagnostic_entry"
+                echo "CU-OS diagnostic UEFI entry: $diagnostic_entry"
+                grep -E "^(title|options)" "$normal_entry" "$diagnostic_entry"
               fi
 
               # Make GRUB choose its first entry without waiting for keyboard input.
@@ -84,7 +95,7 @@ jobs:
               find /tmp/cu-os-profile -type f -name "*.cfg" \
                 -exec sed -i -E "/^[[:space:]]*(linux|linuxefi|APPEND)[[:space:]]/ {
                   s/(^|[[:space:]])quiet([[:space:]]|$)/ /g
-                  s/[[:space:]]*$/ loglevel=5 audit=0 systemd.show_status=true nomodeset console=tty0/
+                  s/[[:space:]]*$/ loglevel=5 audit=0 systemd.show_status=true console=tty0/
                 }" {} +
               find /tmp/cu-os-profile -type f -name "*.conf" \
                 -exec sed -i -E "/^[[:space:]]*options[[:space:]]/ {
