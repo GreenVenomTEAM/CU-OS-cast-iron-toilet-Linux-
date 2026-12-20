@@ -126,13 +126,13 @@ try:
     while time.time() < deadline:
         last = q.screenshot()
         greeter_visible = re.search(
-            r"Log\\s*In|Select\\s*User|Password", last, re.IGNORECASE
+            r"Log\s*In|Select\s*User|Password", last, re.IGNORECASE
         )
         panel_visible = re.search(r"archiso", last, re.IGNORECASE)
         # A panel hostname alone is also present on the LightDM greeter.
         # Require a desktop-only label as independent evidence of an XFCE session.
         desktop_marker = re.search(
-            r"\\b(Home|Trash|File\\s+System|Applications|Terminal)\\b",
+            r"\b(Home|Trash|File\s+System|Applications|Terminal)\b",
             last, re.IGNORECASE
         )
         if panel_visible and desktop_marker and not greeter_visible:
