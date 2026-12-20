@@ -127,7 +127,7 @@ jobs:
               install -d /tmp/cu-os-profile/airootfs/etc/systemd/system/graphical.target.wants
               ln -sfn /etc/systemd/system/cu-os-firstboot.service /tmp/cu-os-profile/airootfs/etc/systemd/system/graphical.target.wants/cu-os-firstboot.service
               echo '=== Validate firstboot service ==='
-              systemd-analyze verify --root=/tmp/cu-os-profile/airootfs /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service
+              systemd-analyze verify /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service
               echo '=== Validate firstboot service contents ==='
               grep -qx 'Before=display-manager.service' /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service
               grep -qx 'TimeoutStartSec=infinity' /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service
