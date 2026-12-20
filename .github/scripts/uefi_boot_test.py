@@ -92,7 +92,7 @@ try:
     # The boot image currently reaches the LightDM greeter directly.
     # Do not wait for a firstboot prompt that is not present on the visible display.
     # Capture the actual greeter and require the expected QA account to be selected.
-    greeter = wait_for(r"Log\\s*In", "LightDM login screen")
+    greeter = wait_for(r"Log\s*In", "LightDM login screen")
     if not re.search(r"cuosqa", greeter, re.IGNORECASE):
         raise RuntimeError("LightDM appeared, but the expected cuosqa account is not listed")
     print("Detected LightDM greeter with the cuosqa account selected.")
