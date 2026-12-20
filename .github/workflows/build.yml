@@ -96,28 +96,38 @@ jobs:
               printf '%s' 'IyEvdXNyL2Jpbi9lbnYgYmFzaApzZXQgLUVldW8gcGlwZWZhaWwKY2xlYXIKcHJpbnRmICdcbiAgV2VsY29tZSB0byBDSFVHVU5OWSBVTklUQVogTGludXhcbicKcHJpbnRmICcgIEZpcnN0IGJvb3QgYWNjb3VudCBzZXR1cFxuXG4nCnByaW50ZiAnICBDcmVhdGUgeW91ciBwZXJzb25hbCBhZG1pbmlzdHJhdG9yIGFjY291bnRcbicKcHJpbnRmICcgIGFuZCBhIHNlcGFyYXRlLCB1bnByaXZpbGVnZWQgZ3Vlc3QgYWNjb3VudC5cbicKcHJpbnRmICcgIEJvdGggcGFzc3dvcmRzIGFyZSBjaG9zZW4gYnkgeW91IGFuZCBlbnRlcmVkIGludmlzaWJseS5cblxuJwp3aGlsZSB0cnVlOyBkbwogIHJlYWQgLXIgLXAgJyAgVXNlcm5hbWU6ICcgdXNlcm5hbWUKICBpZiBbWyAhICIkdXNlcm5hbWUiID1+IF5bYS16X11bYS16MC05Xy1dKiQgXV0gfHwgW1sgIiR1c2VybmFtZSIgPT0gcm9vdCB8fCAiJHVzZXJuYW1lIiA9PSBub2JvZHkgfHwgIiR1c2VybmFtZSIgPT0gZ3Vlc3QgXV07IHRoZW4KICAgIGVjaG8gJyAgSW52YWxpZCB1c2VybmFtZS4gVXNlIGxvd2VyY2FzZSBsZXR0ZXJzLCBkaWdpdHMsIF8gb3IgLTsgZG8gbm90IHVzZSByb290L2d1ZXN0LicKICAgIGNvbnRpbnVlCiAgZmkKICBpZiBpZCAiJHVzZXJuYW1lIiA+L2Rldi9udWxsIDI+JjE7IHRoZW4KICAgIGVjaG8gJyAgVGhhdCB1c2VybmFtZSBhbHJlYWR5IGV4aXN0cy4gQ2hvb3NlIGFub3RoZXIuJwogICAgY29udGludWUKICBmaQogIGJyZWFrCmRvbmUKdXNlcmFkZCAtLWNyZWF0ZS1ob21lIC0tZ3JvdXBzIHdoZWVsIC0tc2hlbGwgL2Jpbi9iYXNoICIkdXNlcm5hbWUiCmlmICEgcGFzc3dkICIkdXNlcm5hbWUiOyB0aGVuCiAgdXNlcmRlbCAtLXJlbW92ZSAiJHVzZXJuYW1lIiB8fCB0cnVlCiAgZWNobyAnUGFzc3dvcmQgc2V0dXAgZmFpbGVkLiBSZWJvb3QgYW5kIHRyeSBhZ2Fpbi4nCiAgZXhpdCAxCmZpCnVzZXJhZGQgLS1jcmVhdGUtaG9tZSAtLXNoZWxsIC9iaW4vYmFzaCBndWVzdApjaG1vZCA3MDAgL2hvbWUvZ3Vlc3QKcHJpbnRmICdcbiAgTm93IGNob29zZSBhIHBhc3N3b3JkIGZvciB0aGUgZ3Vlc3QgYWNjb3VudC5cbicKaWYgISBwYXNzd2QgZ3Vlc3Q7IHRoZW4KICB1c2VyZGVsIC0tcmVtb3ZlIGd1ZXN0IHx8IHRydWUKICB1c2VyZGVsIC0tcmVtb3ZlICIkdXNlcm5hbWUiIHx8IHRydWUKICBlY2hvICdHdWVzdCBwYXNzd29yZCBzZXR1cCBmYWlsZWQuIFJlYm9vdCBhbmQgdHJ5IGFnYWluLicKICBleGl0IDEKZmkKaW5zdGFsbCAtZCAtbyAiJHVzZXJuYW1lIiAtZyAiJHVzZXJuYW1lIiAiL2hvbWUvJHVzZXJuYW1lL0Rlc2t0b3AiCmluc3RhbGwgLWQgLW8gZ3Vlc3QgLWcgZ3Vlc3QgL2hvbWUvZ3Vlc3QvRGVza3RvcAppbnN0YWxsIC1kIC92YXIvbGliL2N1LW9zCnRvdWNoIC92YXIvbGliL2N1LW9zL2ZpcnN0Ym9vdC1jb21wbGV0ZQpjaG1vZCA2MDAgL3Zhci9saWIvY3Utb3MvZmlyc3Rib290LWNvbXBsZXRlCnByaW50ZiAnXG4gIEFjY291bnRzIGNyZWF0ZWQuIFRoZSBkZXNrdG9wIGxvZ2luIHNjcmVlbiB3aWxsIHN0YXJ0IG5vdy5cbicKc2xlZXAgMwo=' | base64 -d > /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot
               chmod 755 /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot
 
-              # Run the interactive account wizard exactly once, synchronously before LightDM.
-              # Do not also enable a separate multi-user service: both would compete for tty1.
+              # Run account setup as its own ordered unit, before the display manager.
+              # This avoids LightDM's start/restart lifecycle owning an interactive prompt.
+              install -d /tmp/cu-os-profile/airootfs/etc/systemd/system
+              rm -f /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
               rm -f /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service
-              rm -f /tmp/cu-os-profile/airootfs/etc/systemd/system/multi-user.target.wants/cu-os-firstboot.service
-              # Keep the Archiso tty1 getty intact. LightDM's firstboot hook
-              # takes over tty1 only when the graphical login manager starts.
-              install -d /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d
-              printf '%s\n' \
-                '[Unit]' \
-                'After=getty@tty1.service' \
-                'Conflicts=getty@tty1.service' \
-                '[Service]' \
-                'TimeoutStartSec=infinity' \
-                "ExecStartPre=/usr/bin/bash -c 'if [ ! -e /var/lib/cu-os/firstboot-complete ]; then exec /usr/bin/bash /usr/local/bin/cu-os-firstboot; fi'" \
-                'StandardInput=tty-force' \
-                'StandardOutput=tty' \
-                'StandardError=tty' \
-                'TTYPath=/dev/tty1' \
-                'TTYReset=yes' \
-                'TTYVHangup=no' \
-                'TTYVTDisallocate=no' \
-                > /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
+              cat > /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service <<'UNIT'
+              [Unit]
+              Description=CU-OS first-boot account setup
+              Before=display-manager.service
+              After=getty@tty1.service
+              Conflicts=getty@tty1.service
+              ConditionPathExists=!/var/lib/cu-os/firstboot-complete
+
+              [Service]
+              Type=oneshot
+              ExecStart=/usr/bin/bash /usr/local/bin/cu-os-firstboot
+              TimeoutStartSec=infinity
+              StandardInput=tty-force
+              StandardOutput=tty
+              StandardError=tty
+              TTYPath=/dev/tty1
+              TTYReset=yes
+              TTYVHangup=no
+              TTYVTDisallocate=no
+
+              [Install]
+              WantedBy=graphical.target
+              UNIT
+              install -d /tmp/cu-os-profile/airootfs/etc/systemd/system/graphical.target.wants
+              ln -sfn /etc/systemd/system/cu-os-firstboot.service /tmp/cu-os-profile/airootfs/etc/systemd/system/graphical.target.wants/cu-os-firstboot.service
+              echo '=== Validate firstboot service ==='
+              systemd-analyze verify --root=/tmp/cu-os-profile/airootfs /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service
               echo '=== Validate firstboot systemd drop-in ==='
               cat /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
               grep -qx '\[Unit\]' /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
