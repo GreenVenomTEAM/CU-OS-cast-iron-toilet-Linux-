@@ -12,3 +12,7 @@ htop
 fastfetch
 xf86-video-vesa
 xf86-video-fbdev
+xorg-server
+xorg-xinit
+xorg-xauth
+xf86-video-vmware
