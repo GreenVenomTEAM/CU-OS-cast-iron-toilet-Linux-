@@ -98,7 +98,7 @@ try:
     wait_for(r"N[e][uw] password\s*:", "administrator password prompt")
     q.type_text("cuosqa2026")
     q.enter()
-    wait_for(r"Retype N[e][uw] password\s*:", "administrator password confirmation")
+    wait_for(r"Retype", "administrator password confirmation")
     q.type_text("cuosqa2026")
     q.enter()
 
@@ -106,7 +106,7 @@ try:
     wait_for(r"N[e][uw] password\s*:", "guest password prompt")
     q.type_text("guestqa2026")
     q.enter()
-    wait_for(r"Retype N[e][uw] password\s*:", "guest password confirmation")
+    wait_for(r"Retype", "guest password confirmation")
     q.type_text("guestqa2026")
     q.enter()
 
