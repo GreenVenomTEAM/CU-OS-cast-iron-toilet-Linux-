@@ -128,12 +128,11 @@ jobs:
               ln -sfn /etc/systemd/system/cu-os-firstboot.service /tmp/cu-os-profile/airootfs/etc/systemd/system/graphical.target.wants/cu-os-firstboot.service
               echo '=== Validate firstboot service ==='
               systemd-analyze verify --root=/tmp/cu-os-profile/airootfs /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service
-              echo '=== Validate firstboot systemd drop-in ==='
-              cat /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
-              grep -qx '\[Unit\]' /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
-              grep -qx 'Conflicts=getty@tty1.service' /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
-              grep -qx '\[Service\]' /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
-              grep -Fqx "ExecStartPre=/usr/bin/bash -c 'if [ ! -e /var/lib/cu-os/firstboot-complete ]; then exec /usr/bin/bash /usr/local/bin/cu-os-firstboot; fi'" /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
+              echo '=== Validate firstboot service contents ==='
+              grep -qx 'Before=display-manager.service' /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service
+              grep -qx 'TimeoutStartSec=infinity' /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service
+              grep -qx 'ExecStart=/usr/bin/bash /usr/local/bin/cu-os-firstboot' /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service
+              test -L /tmp/cu-os-profile/airootfs/etc/systemd/system/graphical.target.wants/cu-os-firstboot.service
               test -r /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot
               head -n 1 /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot | grep -qx '#!/usr/bin/env bash'
               stat -c 'firstboot mode=%a owner=%U:%G size=%s' /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot
