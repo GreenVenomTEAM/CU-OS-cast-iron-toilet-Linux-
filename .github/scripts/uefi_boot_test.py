@@ -26,7 +26,7 @@ class QMPClient:
         payload = {"execute": name}
         if args is not None:
             payload["arguments"] = args
-        self.f.write((json.dumps(payload) + "\\r\\n").encode())
+        self.f.write((json.dumps(payload) + "\r\n").encode())
         while True:
             line = self.f.readline()
             if not line:
@@ -82,31 +82,31 @@ def wait_for(pattern, label, timeout=180):
             return last
         time.sleep(3)
     raise RuntimeError(
-        f"Timed out waiting for {label}. Last OCR:\\n{last}\\n"
-        f"Serial tail:\\n{SERIAL.read_text(errors='replace')[-6000:] if SERIAL.exists() else 'missing'}"
+        f"Timed out waiting for {label}. Last OCR:\n{last}\n"
+        f"Serial tail:\n{SERIAL.read_text(errors='replace')[-6000:] if SERIAL.exists() else 'missing'}"
     )
 
 try:
     # Firstboot script runs passwd for the administrator, then creates guest
     # without invoking passwd. Use disposable credentials only inside CI.
-    wait_for(r"Username\\s*:", "firstboot username prompt")
+    wait_for(r"Username\s*:", "firstboot username prompt")
     q.type_text("cuosqa")
     q.enter()
 
-    wait_for(r"N[e][uw] password\\s*:", "administrator password prompt")
+    wait_for(r"N[e][uw] password\s*:", "administrator password prompt")
     q.type_text("cuosqa2026")
     q.enter()
 
-    wait_for(r"Retype\\s+new\\s+password\\s*:", "administrator password confirmation")
+    wait_for(r"Retype\s+new\s+password\s*:", "administrator password confirmation")
     q.type_text("cuosqa2026")
     q.enter()
 
-    completed = wait_for(r"Accounts\\s+created", "firstboot account creation complete", timeout=240)
-    if re.search(r"guest.{0,30}password\\s*:", completed, re.IGNORECASE):
+    completed = wait_for(r"Accounts\s+created", "firstboot account creation complete", timeout=240)
+    if re.search(r"guest.{0,30}password\s*:", completed, re.IGNORECASE):
         raise RuntimeError("Firstboot unexpectedly requested a guest password")
 
     # Wait for LightDM after firstboot exits, then authenticate.
-    greeter = wait_for(r"Log\\s*In|Select\\s*User|Password", "LightDM greeter", timeout=240)
+    greeter = wait_for(r"Log\s*In|Select\s*User|Password", "LightDM greeter", timeout=240)
     time.sleep(8)
     before_login = q.screenshot()
     print("=== DISPLAY BEFORE TEST LOGIN ===")
@@ -120,11 +120,11 @@ try:
     while time.time() < deadline:
         last = q.screenshot()
         greeter_visible = re.search(
-            r"Log\\s*In|Select\\s*User|Password", last, re.IGNORECASE
+            r"Log\s*In|Select\s*User|Password", last, re.IGNORECASE
         )
         panel_visible = re.search(r"archiso", last, re.IGNORECASE)
         desktop_marker = re.search(
-            r"\\b(Home|Trash|File\\s+System|Applications|Terminal)\\b",
+            r"\b(Home|Trash|File\s+System|Applications|Terminal)\b",
             last, re.IGNORECASE
         )
         if panel_visible and desktop_marker and not greeter_visible:
@@ -142,8 +142,8 @@ try:
         shutil.copy2(SCREEN, "out/boot-test/post-login-timeout.ppm")
         Path("out/boot-test/post-login-timeout-ocr.txt").write_text(last)
         raise RuntimeError(
-            "Could not verify an authenticated XFCE desktop. Last screen OCR:\\n" + last +
-            "\\nSerial tail:\\n" +
+            "Could not verify an authenticated XFCE desktop. Last screen OCR:\n" + last +
+            "\nSerial tail:\n" +
             (SERIAL.read_text(errors="replace")[-10000:] if SERIAL.exists() else "missing")
         )
     print("SUCCESS: firstboot completed and authenticated XFCE desktop was detected.")
