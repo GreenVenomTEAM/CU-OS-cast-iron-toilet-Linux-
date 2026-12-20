@@ -101,21 +101,7 @@ jobs:
               rm -f /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service
               rm -f /tmp/cu-os-profile/airootfs/etc/systemd/system/graphical.target.wants/cu-os-firstboot.service
               install -d /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d
-              printf '%s\\n' \\
-                '[Unit]' \\
-                'After=getty@tty1.service' \\
-                'Conflicts=getty@tty1.service' \\
-                '[Service]' \\
-                'TimeoutStartSec=infinity' \\
-                "ExecStartPre=/usr/bin/bash -c 'if [ ! -e /var/lib/cu-os/firstboot-complete ]; then exec /usr/bin/bash /usr/local/bin/cu-os-firstboot; fi'" \\
-                'StandardInput=tty-force' \\
-                'StandardOutput=tty' \\
-                'StandardError=tty' \\
-                'TTYPath=/dev/tty1' \\
-                'TTYReset=yes' \\
-                'TTYVHangup=no' \\
-                'TTYVTDisallocate=no' \\
-                > /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
+              printf '%s\\n' '[Unit]' 'After=getty@tty1.service' 'Conflicts=getty@tty1.service' '[Service]' 'TimeoutStartSec=infinity' "ExecStartPre=/usr/bin/bash -c 'if [ ! -e /var/lib/cu-os/firstboot-complete ]; then exec /usr/bin/bash /usr/local/bin/cu-os-firstboot; fi'" 'StandardInput=tty-force' 'StandardOutput=tty' 'StandardError=tty' 'TTYPath=/dev/tty1' 'TTYReset=yes' 'TTYVHangup=no' 'TTYVTDisallocate=no' > /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
               echo '=== Validate LightDM firstboot drop-in ==='
               systemd-analyze verify /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
               grep -Fqx "ExecStartPre=/usr/bin/bash -c 'if [ ! -e /var/lib/cu-os/firstboot-complete ]; then exec /usr/bin/bash /usr/local/bin/cu-os-firstboot; fi'" /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
