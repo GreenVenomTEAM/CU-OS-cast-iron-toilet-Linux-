@@ -105,7 +105,7 @@ try:
     # Guest is intentionally passwordless: there must be no second passwd prompt.
     # Wait directly for completion; a guest-password prompt is a regression.
     completed = wait_for(r"Accounts created", "firstboot account creation complete", timeout=240)
-    if re.search(r"(?:choose|set|enter).{0,30}(?:guest|password)|guest.{0,20}password\\s*:", completed, re.IGNORECASE):
+    if re.search(r"(?:choose|set|enter).{0,30}(?:guest|password)|guest.{0,20}password\s*:", completed, re.IGNORECASE):
         raise RuntimeError("Firstboot unexpectedly displayed guest-password instructions")
 
     # Wait until LightDM has switched from tty1 to its greeter before CI login.
@@ -138,7 +138,7 @@ try:
         Path("out/boot-test/post-login-timeout-ocr.txt").write_text(last)
         raise RuntimeError(
             "LightDM did not transition to an authenticated XFCE session. "
-            "Last screen OCR:\\n" + last + "\\nSerial tail:\\n" +
+            "Last screen OCR:\n" + last + "\nSerial tail:\n" +
             (SERIAL.read_text(errors="replace")[-10000:] if SERIAL.exists() else "missing")
         )
     print("SUCCESS: firstboot completed, LightDM accepted the test login, and XFCE desktop is visible.")
