@@ -1,4 +1,4 @@
-import json, os, re, socket, subprocess, time
+import json, os, re, shutil, socket, subprocess, time
 from pathlib import Path
 
 QMP = "/tmp/cu-os-qmp.sock"
@@ -115,7 +115,32 @@ try:
     q.type_text("cuosqa2026")
     q.enter()
 
-    desktop = wait_for(r"Applications", "XFCE desktop panel", timeout=240)
+    # XFCE's panel in the releng live image does not necessarily contain an
+    # "Applications" launcher. Its centered hostname item is "archiso".
+    # A successful session removes the LightDM greeter (including its Log In button)
+    # while the XFCE panel remains visible. Do not mistake the greeter's top panel
+    # for a logged-in desktop.
+    deadline = time.time() + 240
+    last = ""
+    while time.time() < deadline:
+        last = q.screenshot()
+        greeter_visible = re.search(r"Log\\s*In|Select\\s*User|Password", last, re.IGNORECASE)
+        panel_visible = re.search(r"archiso", last, re.IGNORECASE)
+        if panel_visible and not greeter_visible:
+            shutil.copy2(SCREEN, "out/boot-test/post-login.ppm")
+            Path("out/boot-test/post-login-ocr.txt").write_text(last)
+            print("SUCCESS: LightDM greeter disappeared and the XFCE session panel is visible.")
+            print(last[:1800])
+            break
+        time.sleep(3)
+    else:
+        shutil.copy2(SCREEN, "out/boot-test/post-login-timeout.ppm")
+        Path("out/boot-test/post-login-timeout-ocr.txt").write_text(last)
+        raise RuntimeError(
+            "LightDM did not transition to an authenticated XFCE session. "
+            "Last screen OCR:\\n" + last + "\\nSerial tail:\\n" +
+            (SERIAL.read_text(errors="replace")[-10000:] if SERIAL.exists() else "missing")
+        )
     print("SUCCESS: firstboot completed, LightDM accepted the test login, and XFCE desktop is visible.")
 finally:
     q.close()
