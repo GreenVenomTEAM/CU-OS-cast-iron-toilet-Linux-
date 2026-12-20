@@ -144,9 +144,15 @@ jobs:
               chmod 644 /tmp/cu-os-profile/airootfs/etc/skel/README-CU-OS.txt
 
               # CU-OS live-session defaults.
-              # Not required for the desktop live session; some virtualized kernels
-              # cannot satisfy the BPF requirements of this service.
+              # systemd-firstboot provisions installed machines. In the Archiso live
+              # image it can occupy the boot console before LightDM, leaving the
+              # graphical output black and preventing CU-OS account setup.
+              # CU-OS has its own first-boot account wizard, so mask this service.
               mkdir -p /tmp/cu-os-profile/airootfs/etc/systemd/system
+              ln -sfn /dev/null /tmp/cu-os-profile/airootfs/etc/systemd/system/systemd-firstboot.service
+              test "$(readlink /tmp/cu-os-profile/airootfs/etc/systemd/system/systemd-firstboot.service)" = /dev/null
+
+              # Some virtualized kernels cannot satisfy this optional BPF service.
               ln -sfn /dev/null /tmp/cu-os-profile/airootfs/etc/systemd/system/systemd-nsresourced.service
 
               # Enable services through preset symlinks. The packages are installed
