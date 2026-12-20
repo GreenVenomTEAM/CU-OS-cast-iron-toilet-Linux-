@@ -101,29 +101,29 @@ jobs:
               install -d /tmp/cu-os-profile/airootfs/etc/systemd/system
               rm -f /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
               rm -f /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service
-              cat > /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service <<'UNIT'
-              [Unit]
-              Description=CU-OS first-boot account setup
-              Before=display-manager.service
-              After=getty@tty1.service
-              Conflicts=getty@tty1.service
-              ConditionPathExists=!/var/lib/cu-os/firstboot-complete
-
-              [Service]
-              Type=oneshot
-              ExecStart=/usr/bin/bash /usr/local/bin/cu-os-firstboot
-              TimeoutStartSec=infinity
-              StandardInput=tty-force
-              StandardOutput=tty
-              StandardError=tty
-              TTYPath=/dev/tty1
-              TTYReset=yes
-              TTYVHangup=no
-              TTYVTDisallocate=no
-
-              [Install]
-              WantedBy=graphical.target
-              UNIT
+              printf '%s\n' \
+                '[Unit]' \
+                'Description=CU-OS first-boot account setup' \
+                'Before=display-manager.service' \
+                'After=getty@tty1.service' \
+                'Conflicts=getty@tty1.service' \
+                'ConditionPathExists=!/var/lib/cu-os/firstboot-complete' \
+                '' \
+                '[Service]' \
+                'Type=oneshot' \
+                'ExecStart=/usr/bin/bash /usr/local/bin/cu-os-firstboot' \
+                'TimeoutStartSec=infinity' \
+                'StandardInput=tty-force' \
+                'StandardOutput=tty' \
+                'StandardError=tty' \
+                'TTYPath=/dev/tty1' \
+                'TTYReset=yes' \
+                'TTYVHangup=no' \
+                'TTYVTDisallocate=no' \
+                '' \
+                '[Install]' \
+                'WantedBy=graphical.target' \
+                > /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service
               install -d /tmp/cu-os-profile/airootfs/etc/systemd/system/graphical.target.wants
               ln -sfn /etc/systemd/system/cu-os-firstboot.service /tmp/cu-os-profile/airootfs/etc/systemd/system/graphical.target.wants/cu-os-firstboot.service
               echo '=== Validate firstboot service ==='
