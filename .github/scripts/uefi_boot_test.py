@@ -13,20 +13,20 @@ class QMPClient:
         while time.time() < deadline:
             try:
     # First boot creates the administrator and passwordless guest account.
-    prompt = wait_for(r"Username\\s*:", "firstboot username prompt")
+    prompt = wait_for(r"Username\s*:", "firstboot username prompt")
     q.type_text("cuosqa")
     q.enter()
 
-    prompt = wait_for(r"Password\\s*:", "firstboot password prompt")
+    prompt = wait_for(r"Password\s*:", "firstboot password prompt")
     q.type_text("cuosqa2026")
     q.enter()
 
-    prompt = wait_for(r"Confirm\\s+password\\s*:", "firstboot password confirmation")
+    prompt = wait_for(r"Confirm\s+password\s*:", "firstboot password confirmation")
     q.type_text("cuosqa2026")
     q.enter()
 
-    wait_for(r"Accounts\\s+created", "firstboot account creation", timeout=120)
-    greeter = wait_for(r"Log\\s*In|Password", "LightDM login screen", timeout=240)
+    wait_for(r"Accounts\s+created", "firstboot account creation", timeout=120)
+    greeter = wait_for(r"Log\s*In|Password", "LightDM login screen", timeout=240)
     print("Detected LightDM greeter.")
     
     # Wait until LightDM has switched from tty1 to its greeter before CI login.
