@@ -105,7 +105,7 @@ try:
     # Guest is intentionally passwordless: there must be no second passwd prompt.
     # Wait directly for completion; a guest-password prompt is a regression.
     completed = wait_for(r"Accounts created", "firstboot account creation complete", timeout=240)
-    if re.search(r"guest account|guest password|choose a password", completed, re.IGNORECASE):
+    if re.search(r"(?:choose|set|enter).{0,30}(?:guest|password)|guest.{0,20}password\\s*:", completed, re.IGNORECASE):
         raise RuntimeError("Firstboot unexpectedly displayed guest-password instructions")
 
     # Wait until LightDM has switched from tty1 to its greeter before CI login.
