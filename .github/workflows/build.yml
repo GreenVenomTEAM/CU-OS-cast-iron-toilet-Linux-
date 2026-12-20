@@ -379,13 +379,14 @@ jobs:
                       return last
                   time.sleep(3)
               raise RuntimeError(
-                  f"Timed out waiting for {label}. Last OCR:\\n{last}\\n"
-                  f"Serial tail:\\n{SERIAL.read_text(errors='replace')[-6000:] if SERIAL.exists() else 'missing'}"
+                  f"Timed out waiting for {label}. Last OCR:\n{last}\n"
+                  f"Serial tail:\n{SERIAL.read_text(errors='replace')[-6000:] if SERIAL.exists() else 'missing'}"
               )
 
           def wait_for_count(pattern, expected, label, timeout=180):
               deadline = time.time() + timeout
               last = ""
+              count = 0
               while time.time() < deadline:
                   last = q.screenshot()
                   count = len(re.findall(pattern, last, re.IGNORECASE))
@@ -394,7 +395,7 @@ jobs:
                       print(last[:1800])
                       return last
                   time.sleep(3)
-              raise RuntimeError(f"Timed out waiting for {label}; saw {count} matches. Last OCR:\\n{last}")
+              raise RuntimeError(f"Timed out waiting for {label}; saw {count} matches. Last OCR:\n{last}")
 
           try:
               # Firstboot wizard: use disposable credentials only inside CI.
@@ -402,33 +403,29 @@ jobs:
               q.type_text("cuosqa")
               q.enter()
 
-              wait_for(r"New password\s*:", "administrator password prompt")
+              wait_for_count(r"New password\s*:", 1, "administrator password prompt")
               q.type_text("cuosqa2026")
               q.enter()
-              wait_for(r"Retype new password\s*:", "administrator password confirmation")
+              wait_for_count(r"Retype new password\s*:", 1, "administrator password confirmation")
               q.type_text("cuosqa2026")
               q.enter()
 
-              wait_for(r"guest account|password for the guest", "guest account setup")
-              wait_for(r"New password\s*:", "guest password prompt")
+              wait_for(r"Now choose a password for the guest account", "guest account setup")
+              wait_for_count(r"New password\s*:", 2, "guest password prompt")
               q.type_text("guestqa2026")
               q.enter()
-              wait_for(r"Retype new password\s*:", "guest password confirmation")
+              wait_for_count(r"Retype new password\s*:", 2, "guest password confirmation")
               q.type_text("guestqa2026")
               q.enter()
 
-              wait_for(r"Accounts created|desktop login|cuosqa", "LightDM greeter", timeout=240)
-              # LightDM's greeter has the administrator selected; submit its CI password.
+              # The greeter must replace the firstboot terminal; wait for its user
+              # and password controls before submitting the disposable CI login.
+              wait_for(r"cuosqa", "administrator listed by LightDM", timeout=240)
+              wait_for(r"Password", "LightDM password field", timeout=120)
               q.type_text("cuosqa2026")
               q.enter()
 
-              desktop = wait_for(
-                  r"Applications",
-                  "XFCE desktop panel",
-                  timeout=240
-              )
-              if not re.search(r"Applications", desktop, re.IGNORECASE):
-                  raise RuntimeError("XFCE desktop panel text was not found")
+              desktop = wait_for(r"Applications", "XFCE desktop panel", timeout=240)
               print("SUCCESS: firstboot completed, LightDM accepted the test login, and XFCE desktop is visible.")
           finally:
               q.close()
