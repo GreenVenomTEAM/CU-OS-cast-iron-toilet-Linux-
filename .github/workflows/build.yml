@@ -289,58 +289,146 @@ jobs:
           cleanup() { kill "$QEMU_PID" 2>/dev/null || true; }
           trap cleanup EXIT
 
-          for i in $(seq 1 360); do
-            if ! kill -0 "$QEMU_PID" 2>/dev/null; then
-              echo "QEMU exited before screenshot capture"
-              cat out/boot-test/qemu.log
-              exit 1
-            fi
-            sleep 1
-          done
-
+          # Drive the real first-boot wizard through QMP, then require the XFCE desktop.
+          # The previous test stopped as soon as it saw "Username:" and could pass
+          # while the VM was still blocked before LightDM/XFCE.
           python3 - <<'PY'
-          import json, os, socket, time
-          path = "/tmp/cu-os-qmp.sock"
-          for _ in range(30):
-              if os.path.exists(path):
-                  try:
-                      s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                      s.connect(path)
-                      break
-                  except OSError:
-                      time.sleep(1)
-              else:
-                  time.sleep(1)
-          else:
-              raise SystemExit("QMP socket did not become available")
-          s.settimeout(10)
-          f = s.makefile("rwb", buffering=0)
-          f.readline()
-          f.write(b'{"execute":"qmp_capabilities"}\r\n')
-          f.readline()
-          f.write(b'{"execute":"screendump","arguments":{"filename":"out/boot-test/desktop.ppm"}}\r\n')
-          reply = json.loads(f.readline())
-          if "return" not in reply:
-              raise SystemExit("QMP screendump failed: " + repr(reply))
-          s.close()
-          print("Captured guest framebuffer")
+          import json, os, re, socket, subprocess, time
+          from pathlib import Path
+
+          QMP = "/tmp/cu-os-qmp.sock"
+          SCREEN = Path("out/boot-test/desktop.ppm")
+          OCR = Path("out/boot-test/display-ocr.txt")
+          SERIAL = Path("out/boot-test/serial.log")
+
+          class QMPClient:
+              def __init__(self):
+                  self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                  deadline = time.time() + 60
+                  while time.time() < deadline:
+                      try:
+                          self.s.connect(QMP)
+                          break
+                      except OSError:
+                          time.sleep(1)
+                  else:
+                      raise RuntimeError("QMP socket did not become available")
+                  self.f = self.s.makefile("rwb", buffering=0)
+                  self.f.readline()  # greeting
+                  self.command("qmp_capabilities")
+
+              def command(self, name, args=None):
+                  payload = {"execute": name}
+                  if args is not None:
+                      payload["arguments"] = args
+                  self.f.write((json.dumps(payload) + "\\r\\n").encode())
+                  while True:
+                      line = self.f.readline()
+                      if not line:
+                          raise RuntimeError("QMP connection closed")
+                      msg = json.loads(line)
+                      if "return" in msg:
+                          return msg["return"]
+                      if "error" in msg:
+                          raise RuntimeError("QMP error: " + repr(msg["error"]))
+
+              def key(self, key):
+                  self.command("human-monitor-command", {
+                      "command-line": "sendkey " + key
+                  })
+                  time.sleep(0.12)
+
+              def type_text(self, value):
+                  for ch in value:
+                      if ch.isalpha() and ch.isupper():
+                          self.key("shift-" + ch.lower())
+                      elif ch.isalnum():
+                          self.key(ch.lower())
+                      elif ch == "-":
+                          self.key("minus")
+                      elif ch == "_":
+                          self.key("shift-minus")
+                      else:
+                          raise RuntimeError("Unsupported test key: " + repr(ch))
+
+              def enter(self):
+                  self.key("ret")
+
+              def screenshot(self):
+                  self.command("screendump", {"filename": str(SCREEN)})
+                  result = subprocess.run(
+                      ["tesseract", str(SCREEN), "stdout"],
+                      check=False, capture_output=True, text=True
+                  )
+                  OCR.write_text(result.stdout)
+                  return result.stdout
+
+              def close(self):
+                  self.s.close()
+
+          q = QMPClient()
+
+          def wait_for(pattern, label, timeout=180):
+              deadline = time.time() + timeout
+              last = ""
+              while time.time() < deadline:
+                  last = q.screenshot()
+                  print(f"=== DISPLAY CHECK: {label} ===")
+                  print(last[:1800])
+                  if re.search(pattern, last, re.IGNORECASE):
+                      print("Detected stage:", label)
+                      return last
+                  time.sleep(3)
+              raise RuntimeError(
+                  f"Timed out waiting for {label}. Last OCR:\\n{last}\\n"
+                  f"Serial tail:\\n{SERIAL.read_text(errors='replace')[-6000:] if SERIAL.exists() else 'missing'}"
+              )
+
+          try:
+              # Firstboot wizard: use disposable credentials only inside CI.
+              wait_for(r"Username\\s*:", "firstboot username prompt")
+              q.type_text("cuosqa")
+              q.enter()
+
+              wait_for(r"New password\\s*:", "administrator password prompt")
+              q.type_text("cuosqa2026")
+              q.enter()
+              wait_for(r"Retype new password\\s*:", "administrator password confirmation")
+              q.type_text("cuosqa2026")
+              q.enter()
+
+              wait_for(r"guest account|password for the guest", "guest account setup")
+              wait_for(r"New password\\s*:", "guest password prompt")
+              q.type_text("guestqa2026")
+              q.enter()
+              wait_for(r"Retype new password\\s*:", "guest password confirmation")
+              q.type_text("guestqa2026")
+              q.enter()
+
+              wait_for(r"Accounts created|desktop login|cuosqa", "LightDM greeter", timeout=240)
+              # LightDM's greeter has the administrator selected; submit its CI password.
+              q.type_text("cuosqa2026")
+              q.enter()
+
+              desktop = wait_for(
+                  r"Applications",
+                  "XFCE desktop panel",
+                  timeout=240
+              )
+              if not re.search(r"Applications", desktop, re.IGNORECASE):
+                  raise RuntimeError("XFCE desktop panel text was not found")
+              print("SUCCESS: firstboot completed, LightDM accepted the test login, and XFCE desktop is visible.")
+          finally:
+              q.close()
           PY
-          test -s out/boot-test/desktop.ppm
-          tesseract out/boot-test/desktop.ppm stdout 2>/dev/null | tee out/boot-test/display-ocr.txt
-          if ! grep -qi "Username" out/boot-test/display-ocr.txt; then
-            echo "First-boot account wizard was not detected in the active QEMU framebuffer (VNC display)"
-            cat out/boot-test/serial.log || true
-            cat out/boot-test/qemu.log || true
-            exit 1
-          fi
-          echo "First-boot wizard detected on the guest display"
+
           echo "=== Serial boot milestones ==="
-          grep -Ei "lightdm|graphical.target|Startup finished" out/boot-test/serial.log | tail -n 35 || true
+          grep -Ei "lightdm|graphical.target|Startup finished|xfce" out/boot-test/serial.log | tail -n 60 || true
           if grep -Ein "Entering emergency mode|You are in emergency mode|Failed to mount.*(sysroot|bootmnt|airootfs)|Cannot find.*airootfs|Unable to mount.*(sysroot|bootmnt)" out/boot-test/serial.log; then
             echo "Critical live-root mount failure detected"
             exit 1
           fi
-          echo "UEFI graphical framebuffer test completed"
+          echo "UEFI full desktop boot test completed"
 
       - name: Upload boot diagnostics
         if: always()
