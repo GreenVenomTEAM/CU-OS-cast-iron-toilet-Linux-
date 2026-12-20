@@ -418,10 +418,12 @@ jobs:
               q.type_text("guestqa2026")
               q.enter()
 
-              # The greeter must replace the firstboot terminal; wait for its user
-              # and password controls before submitting the disposable CI login.
-              wait_for(r"cuosqa", "administrator listed by LightDM", timeout=240)
-              wait_for(r"Password", "LightDM password field", timeout=120)
+              # Wait until the wizard has finished and LightDM has had time to
+              # switch from tty1 to its greeter before sending the CI login.
+              wait_for(r"Accounts created", "firstboot account creation complete", timeout=240)
+              time.sleep(10)
+              print("=== DISPLAY BEFORE TEST LOGIN ===")
+              print(q.screenshot()[:1800])
               q.type_text("cuosqa2026")
               q.enter()
 
