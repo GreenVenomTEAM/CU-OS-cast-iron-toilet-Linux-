@@ -171,13 +171,13 @@ jobs:
               # software-emulated VMs before LightDM is allowed to start.
               ln -sfn /dev/null /tmp/cu-os-profile/airootfs/etc/systemd/system/ldconfig.service
               install -d /tmp/cu-os-profile/airootfs/root
-              cat > /tmp/cu-os-profile/airootfs/root/customize_airootfs.sh <<'CUOS_CUSTOMIZE'
-              #!/usr/bin/env bash
-              set -euo pipefail
-              ldconfig
-              test -s /etc/ld.so.cache
-              echo "CU-OS: generated linker cache during image build ($(stat -c '%s bytes' /etc/ld.so.cache))"
-              CUOS_CUSTOMIZE
+              printf '%s\n' \
+                '#!/usr/bin/env bash' \
+                'set -euo pipefail' \
+                'ldconfig' \
+                'test -s /etc/ld.so.cache' \
+                'echo "CU-OS: generated linker cache during image build ($(stat -c \"%s bytes\" /etc/ld.so.cache))"' \
+                > /tmp/cu-os-profile/airootfs/root/customize_airootfs.sh
               chmod 755 /tmp/cu-os-profile/airootfs/root/customize_airootfs.sh
 
               # Enable services through preset symlinks. The packages are installed
