@@ -8,6 +8,7 @@ on:
       - "profile/**"
       - "flush/**"
       - ".github/workflows/build.yml"
+      - ".github/scripts/**"
 
 permissions:
   contents: read
