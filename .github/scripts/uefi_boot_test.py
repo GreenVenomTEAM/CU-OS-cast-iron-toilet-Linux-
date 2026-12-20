@@ -124,7 +124,7 @@ try:
     last = ""
     while time.time() < deadline:
         last = q.screenshot()
-        greeter_visible = re.search(r"Log\\s*In|Select\\s*User|Password", last, re.IGNORECASE)
+        greeter_visible = re.search(r"Log\s*In|Select\s*User|Password", last, re.IGNORECASE)
         panel_visible = re.search(r"archiso", last, re.IGNORECASE)
         if panel_visible and not greeter_visible:
             shutil.copy2(SCREEN, "out/boot-test/post-login.ppm")
