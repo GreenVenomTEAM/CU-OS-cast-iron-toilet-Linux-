@@ -277,8 +277,9 @@ jobs:
           if [ -z "$ISO" ]; then echo "No ISO found in runner workspace"; exit 1; fi
           cp "$OVMF_VARS" out/boot-test/OVMF_VARS.fd
 
+          echo '=== QEMU RAM limit: 2048 MiB (matches the user's UTM allocation) ==='
           qemu-system-x86_64 \
-            -machine q35,accel=tcg -cpu max -m 4096 \
+            -machine q35,accel=tcg -cpu max -m 2048 \
             -drive if=pflash,format=raw,unit=0,readonly=on,file="$OVMF_CODE" \
             -drive if=pflash,format=raw,unit=1,file=out/boot-test/OVMF_VARS.fd \
             -cdrom "$ISO" -boot d -vga std -display vnc=127.0.0.1:1 \
