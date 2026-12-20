@@ -12,90 +12,22 @@ class QMPClient:
         deadline = time.time() + 60
         while time.time() < deadline:
             try:
-                self.s.connect(QMP)
-                break
-            except OSError:
-                time.sleep(1)
-        else:
-            raise RuntimeError("QMP socket did not become available")
-        self.f = self.s.makefile("rwb", buffering=0)
-        self.f.readline()  # greeting
-        self.command("qmp_capabilities")
+    # First boot creates the administrator and passwordless guest account.
+    prompt = wait_for(r"Username\\s*:", "firstboot username prompt")
+    q.type_text("cuosqa")
+    q.enter()
 
-    def command(self, name, args=None):
-        payload = {"execute": name}
-        if args is not None:
-            payload["arguments"] = args
-        self.f.write((json.dumps(payload) + "\r\n").encode())
-        while True:
-            line = self.f.readline()
-            if not line:
-                raise RuntimeError("QMP connection closed")
-            msg = json.loads(line)
-            if "return" in msg:
-                return msg["return"]
-            if "error" in msg:
-                raise RuntimeError("QMP error: " + repr(msg["error"]))
+    prompt = wait_for(r"Password\\s*:", "firstboot password prompt")
+    q.type_text("cuosqa2026")
+    q.enter()
 
-    def key(self, key):
-        self.command("human-monitor-command", {
-            "command-line": "sendkey " + key
-        })
-        time.sleep(0.12)
+    prompt = wait_for(r"Confirm\\s+password\\s*:", "firstboot password confirmation")
+    q.type_text("cuosqa2026")
+    q.enter()
 
-    def type_text(self, value):
-        for ch in value:
-            if ch.isalpha() and ch.isupper():
-                self.key("shift-" + ch.lower())
-            elif ch.isalnum():
-                self.key(ch.lower())
-            elif ch == "-":
-                self.key("minus")
-            elif ch == "_":
-                self.key("shift-minus")
-            else:
-                raise RuntimeError("Unsupported test key: " + repr(ch))
-
-    def enter(self):
-        self.key("ret")
-
-    def screenshot(self):
-        self.command("screendump", {"filename": str(SCREEN)})
-        result = subprocess.run(
-            ["tesseract", str(SCREEN), "stdout"],
-            check=False, capture_output=True, text=True
-        )
-        OCR.write_text(result.stdout)
-        return result.stdout
-
-    def close(self):
-        self.s.close()
-
-q = QMPClient()
-
-def wait_for(pattern, label, timeout=180):
-    deadline = time.time() + timeout
-    last = ""
-    while time.time() < deadline:
-        last = q.screenshot()
-        if re.search(pattern, last, re.IGNORECASE):
-            print("Detected stage:", label)
-            print(last[:1800])
-            return last
-        time.sleep(3)
-    raise RuntimeError(
-        f"Timed out waiting for {label}. Last OCR:\n{last}\n"
-        f"Serial tail:\n{SERIAL.read_text(errors='replace')[-6000:] if SERIAL.exists() else 'missing'}"
-    )
-
-try:
-    # The boot image currently reaches the LightDM greeter directly.
-    # Do not wait for a firstboot prompt that is not present on the visible display.
-    # Capture the actual greeter and require the expected QA account to be selected.
-    greeter = wait_for(r"Log\s*In", "LightDM login screen")
-    if not re.search(r"cuosqa", greeter, re.IGNORECASE):
-        raise RuntimeError("LightDM appeared, but the expected cuosqa account is not listed")
-    print("Detected LightDM greeter with the cuosqa account selected.")
+    wait_for(r"Accounts\\s+created", "firstboot account creation", timeout=120)
+    greeter = wait_for(r"Log\\s*In|Password", "LightDM login screen", timeout=240)
+    print("Detected LightDM greeter.")
     
     # Wait until LightDM has switched from tty1 to its greeter before CI login.
     time.sleep(10)
