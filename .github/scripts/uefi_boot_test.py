@@ -90,23 +90,23 @@ def wait_for(pattern, label, timeout=180):
 
 try:
     # Firstboot wizard: use disposable credentials only inside CI.
-    wait_for(r"Username\\s*:", "firstboot username prompt")
+    wait_for(r"Username\s*:", "firstboot username prompt")
     q.type_text("cuosqa")
     q.enter()
 
     # OCR may read the final 'w' in "New" as 'u' (Neu).
-    wait_for(r"N[e][uw] password\\s*:", "administrator password prompt")
+    wait_for(r"N[e][uw] password\s*:", "administrator password prompt")
     q.type_text("cuosqa2026")
     q.enter()
-    wait_for(r"Retype N[e][uw] password\\s*:", "administrator password confirmation")
+    wait_for(r"Retype N[e][uw] password\s*:", "administrator password confirmation")
     q.type_text("cuosqa2026")
     q.enter()
 
     wait_for(r"Now choose a password for the guest account", "guest account setup")
-    wait_for(r"N[e][uw] password\\s*:", "guest password prompt")
+    wait_for(r"N[e][uw] password\s*:", "guest password prompt")
     q.type_text("guestqa2026")
     q.enter()
-    wait_for(r"Retype N[e][uw] password\\s*:", "guest password confirmation")
+    wait_for(r"Retype N[e][uw] password\s*:", "guest password confirmation")
     q.type_text("guestqa2026")
     q.enter()
 
