@@ -373,16 +373,28 @@ jobs:
               last = ""
               while time.time() < deadline:
                   last = q.screenshot()
-                  print(f"=== DISPLAY CHECK: {label} ===")
-                  print(last[:1800])
                   if re.search(pattern, last, re.IGNORECASE):
                       print("Detected stage:", label)
+                      print(last[:1800])
                       return last
                   time.sleep(3)
               raise RuntimeError(
-                  f"Timed out waiting for {label}. Last OCR:\n{last}\n"
-                  f"Serial tail:\n{SERIAL.read_text(errors='replace')[-6000:] if SERIAL.exists() else 'missing'}"
+                  f"Timed out waiting for {label}. Last OCR:\\n{last}\\n"
+                  f"Serial tail:\\n{SERIAL.read_text(errors='replace')[-6000:] if SERIAL.exists() else 'missing'}"
               )
+
+          def wait_for_count(pattern, expected, label, timeout=180):
+              deadline = time.time() + timeout
+              last = ""
+              while time.time() < deadline:
+                  last = q.screenshot()
+                  count = len(re.findall(pattern, last, re.IGNORECASE))
+                  if count >= expected:
+                      print(f"Detected stage: {label} (matches={count})")
+                      print(last[:1800])
+                      return last
+                  time.sleep(3)
+              raise RuntimeError(f"Timed out waiting for {label}; saw {count} matches. Last OCR:\\n{last}")
 
           try:
               # Firstboot wizard: use disposable credentials only inside CI.
