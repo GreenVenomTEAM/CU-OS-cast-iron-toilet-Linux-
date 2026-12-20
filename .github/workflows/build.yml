@@ -56,7 +56,7 @@ jobs:
                 fi
                 normal_entry_name="${normal_entry##*/}"
                 sed -i -E "s/^title .*/title CU-OS Live System (x86_64, UEFI)/" "$normal_entry"
-                printf "%s\n" "default $normal_entry_name" "timeout 5" "editor no" > /tmp/cu-os-profile/efiboot/loader/loader.conf
+                printf "%s\n" "default $normal_entry_name" "timeout 5" "editor yes" > /tmp/cu-os-profile/efiboot/loader/loader.conf
                 rm -f /tmp/cu-os-profile/efiboot/loader/entries/*speech*linux.conf
                 echo "CU-OS UEFI default entry: $normal_entry_name"
               fi
@@ -84,12 +84,12 @@ jobs:
               find /tmp/cu-os-profile -type f -name "*.cfg" \
                 -exec sed -i -E "/^[[:space:]]*(linux|linuxefi|APPEND)[[:space:]]/ {
                   s/(^|[[:space:]])quiet([[:space:]]|$)/ /g
-                  s/[[:space:]]*$/ quiet loglevel=3 audit=0 systemd.show_status=false console=ttyS0,115200n8 console=tty0/
+                  s/[[:space:]]*$/ loglevel=5 audit=0 systemd.show_status=true nomodeset console=tty0/
                 }" {} +
               find /tmp/cu-os-profile -type f -name "*.conf" \
                 -exec sed -i -E "/^[[:space:]]*options[[:space:]]/ {
                   s/(^|[[:space:]])quiet([[:space:]]|$)/ /g
-                  s/[[:space:]]*$/ quiet loglevel=3 audit=0 systemd.show_status=false console=ttyS0,115200n8 console=tty0/
+                  s/[[:space:]]*$/ loglevel=5 audit=0 systemd.show_status=true nomodeset console=tty0/
                 }" {} +
 
               # First boot setup: the user chooses an administrator password; guest has no password.
