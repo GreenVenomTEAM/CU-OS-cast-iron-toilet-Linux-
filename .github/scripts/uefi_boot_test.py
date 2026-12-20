@@ -108,18 +108,18 @@ try:
     q.type_text("cuosqa")
     q.enter()
 
-    wait_for_count(r"New password\s*:", 1, "administrator password prompt")
+    wait_for_count(r"N[e][wu] password\s*:", 1, "administrator password prompt")
     q.type_text("cuosqa2026")
     q.enter()
-    wait_for_count(r"Retype new password\s*:", 1, "administrator password confirmation")
+    wait_for_count(r"Retype N[e][wu] password\s*:", 1, "administrator password confirmation")
     q.type_text("cuosqa2026")
     q.enter()
 
     wait_for(r"Now choose a password for the guest account", "guest account setup")
-    wait_for_count(r"New password\s*:", 2, "guest password prompt")
+    wait_for_count(r"N[e][wu] password\s*:", 2, "guest password prompt")
     q.type_text("guestqa2026")
     q.enter()
-    wait_for_count(r"Retype new password\s*:", 2, "guest password confirmation")
+    wait_for_count(r"Retype N[e][wu] password\s*:", 2, "guest password confirmation")
     q.type_text("guestqa2026")
     q.enter()
 
