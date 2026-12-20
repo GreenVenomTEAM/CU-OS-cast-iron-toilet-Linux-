@@ -95,12 +95,12 @@ jobs:
               find /tmp/cu-os-profile -type f -name "*.cfg" \
                 -exec sed -i -E "/^[[:space:]]*(linux|linuxefi|APPEND)[[:space:]]/ {
                   s/(^|[[:space:]])quiet([[:space:]]|$)/ /g
-                  s/[[:space:]]*$/ loglevel=5 audit=0 systemd.show_status=true console=tty0/
+                  s/[[:space:]]*$/ loglevel=5 audit=0 systemd.show_status=true systemd.log_target=console systemd.log_level=info systemd.log_color=false console=tty0 console=ttyS0,115200n8/
                 }" {} +
               find /tmp/cu-os-profile -type f -name "*.conf" \
                 -exec sed -i -E "/^[[:space:]]*options[[:space:]]/ {
                   s/(^|[[:space:]])quiet([[:space:]]|$)/ /g
-                  s/[[:space:]]*$/ loglevel=5 audit=0 systemd.show_status=true console=tty0/
+                  s/[[:space:]]*$/ loglevel=5 audit=0 systemd.show_status=true systemd.log_target=console systemd.log_level=info systemd.log_color=false console=tty0 console=ttyS0,115200n8/
                 }" {} +
 
               # First boot setup: the user chooses an administrator password; guest has no password.
