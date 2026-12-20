@@ -321,7 +321,7 @@ jobs:
                   payload = {"execute": name}
                   if args is not None:
                       payload["arguments"] = args
-                  self.f.write((json.dumps(payload) + "\\r\\n").encode())
+                  self.f.write((json.dumps(payload) + "\r\n").encode())
                   while True:
                       line = self.f.readline()
                       if not line:
@@ -380,28 +380,28 @@ jobs:
                       return last
                   time.sleep(3)
               raise RuntimeError(
-                  f"Timed out waiting for {label}. Last OCR:\\n{last}\\n"
-                  f"Serial tail:\\n{SERIAL.read_text(errors='replace')[-6000:] if SERIAL.exists() else 'missing'}"
+                  f"Timed out waiting for {label}. Last OCR:\n{last}\n"
+                  f"Serial tail:\n{SERIAL.read_text(errors='replace')[-6000:] if SERIAL.exists() else 'missing'}"
               )
 
           try:
               # Firstboot wizard: use disposable credentials only inside CI.
-              wait_for(r"Username\\s*:", "firstboot username prompt")
+              wait_for(r"Username\s*:", "firstboot username prompt")
               q.type_text("cuosqa")
               q.enter()
 
-              wait_for(r"New password\\s*:", "administrator password prompt")
+              wait_for(r"New password\s*:", "administrator password prompt")
               q.type_text("cuosqa2026")
               q.enter()
-              wait_for(r"Retype new password\\s*:", "administrator password confirmation")
+              wait_for(r"Retype new password\s*:", "administrator password confirmation")
               q.type_text("cuosqa2026")
               q.enter()
 
               wait_for(r"guest account|password for the guest", "guest account setup")
-              wait_for(r"New password\\s*:", "guest password prompt")
+              wait_for(r"New password\s*:", "guest password prompt")
               q.type_text("guestqa2026")
               q.enter()
-              wait_for(r"Retype new password\\s*:", "guest password confirmation")
+              wait_for(r"Retype new password\s*:", "guest password confirmation")
               q.type_text("guestqa2026")
               q.enter()
 
