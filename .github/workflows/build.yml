@@ -122,7 +122,7 @@ jobs:
 
               # LightDM shows its normal login screen after first-boot account creation.
               install -d /tmp/cu-os-profile/airootfs/etc/lightdm
-              printf "%s\n" "[LightDM]" "minimum-display-number=0" "" "[Seat:*]" "greeter-session=lightdm-gtk-greeter" "user-session=xfce" "xserver-command=X -core" "greeter-hide-users=true" "greeter-show-manual-login=true" "allow-guest=false" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
+              printf "%s\n" "[LightDM]" "minimum-display-number=0" "" "[Seat:*]" "greeter-session=lightdm-gtk-greeter" "user-session=xfce" "session-wrapper=/etc/lightdm/Xsession" "xserver-command=X -core" "greeter-hide-users=true" "greeter-show-manual-login=true" "allow-guest=false" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
               printf "%s\n" "[greeter]" "background=#19354a" "hide-users=true" "show-manual-login=true" "show-indicators=~host;~spacer;~clock;~session;~power" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm-gtk-greeter.conf
 
               echo '=== Validate LightDM configuration lines ==='

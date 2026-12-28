@@ -5,6 +5,8 @@ set -eu
 until pgrep -u lightdm -f 'lightdm-gtk-greeter' >/dev/null; do sleep 2; done
 sleep 5
 echo CUOS:greeter >/dev/ttyS0
+tail -n 25 -F /var/log/lightdm/lightdm.log /home/cuosqa/.xsession-errors >/dev/ttyS0 2>&1 &
+journalctl -fu lightdm --no-pager >/dev/ttyS0 2>&1 &
 while :; do
     if pgrep -u cuosqa -x xfce4-session >/dev/null &&
        pgrep -u cuosqa -x xfdesktop >/dev/null &&

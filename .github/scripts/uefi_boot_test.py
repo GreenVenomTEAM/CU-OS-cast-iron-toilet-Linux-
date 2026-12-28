@@ -95,6 +95,7 @@ def stage(name, timeout=360):
             return
         time.sleep(2)
     q.screenshot()
+    print(SERIAL.read_text(errors="replace")[-4500:], flush=True)
     raise RuntimeError("Missing firstboot stage: " + name)
 
 
