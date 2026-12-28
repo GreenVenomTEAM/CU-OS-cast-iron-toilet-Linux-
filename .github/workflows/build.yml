@@ -259,7 +259,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 ovmf ovmf-generic tesseract-ocr
+          sudo apt-get install -y qemu-system-x86 ovmf ovmf-generic tesseract-ocr python3-pil
           mkdir -p out/boot-test
           echo "=== ISO files visible on GitHub runner ==="
           find "$GITHUB_WORKSPACE/out" -maxdepth 1 -type f -name '*.iso' -printf "%p (%s bytes)\n"
@@ -324,7 +324,7 @@ jobs:
           # Drive the real first-boot wizard through QMP, then require the XFCE desktop.
           # The previous test stopped as soon as it saw "Username:" and could pass
           # while the VM was still blocked before LightDM/XFCE.
-          python3 .github/scripts/uefi_boot_test.py
+          /usr/bin/python3 .github/scripts/uefi_boot_test.py
 
           echo "=== Serial boot milestones ==="
           grep -Ei "lightdm|graphical.target|Startup finished|xfce" out/boot-test/serial.log | tail -n 60 || true

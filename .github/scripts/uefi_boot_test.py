@@ -1,3 +1,4 @@
+from PIL import Image, ImageStat
 import json, re, shutil, socket, subprocess, time
 from pathlib import Path
 
@@ -123,14 +124,24 @@ try:
     q.enter()
 
     stage("desktop", 300)
-    for count in range(3):
-        time.sleep(5)
+    deadline = time.monotonic() + 300
+    stable = 0
+    while time.monotonic() < deadline:
+        previous = SERIAL.read_text(errors="replace").count("CUOS:desktop")
+        time.sleep(6)
         last = q.screenshot()
-        print("Desktop:", last, flush=True)
-        if SERIAL.read_text(errors="replace").count("CUOS:desktop") < count + 2:
-            raise RuntimeError("XFCE session stopped before desktop stabilized")
-        if not last.strip() or re.search(r"Log\s*In|Password|Username", last, re.I):
-            raise RuntimeError("Desktop blank or greeter still visible")
+        with Image.open(SCREEN) as frame:
+            gray = frame.convert("L")
+            spread = ImageStat.Stat(gray).stddev[0]
+            panel = ImageStat.Stat(gray.crop((0, 0, gray.width, 28))).stddev[0]
+        active = SERIAL.read_text(errors="replace").count("CUOS:desktop") > previous
+        print("Desktop:", active, spread, panel, last[:200], flush=True)
+        visible = spread > 5 and panel > 5 and not re.search(r"Log\s*In|Password|Username", last, re.I)
+        stable = stable + 1 if active and visible else 0
+        if stable >= 3:
+            break
+    else:
+        raise RuntimeError("No stable visible desktop with active XFCE session")
     shutil.copy2(SCREEN, "out/boot-test/post-login.ppm")
     print("SUCCESS: verified authenticated XFCE processes and visible desktop.")
 finally:
