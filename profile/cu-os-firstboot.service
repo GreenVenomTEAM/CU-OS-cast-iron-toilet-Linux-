@@ -1,0 +1,16 @@
+[Unit]
+Description=CU-OS live account setup
+After=systemd-user-sessions.service systemd-vconsole-setup.service
+Before=lightdm.service
+ConditionPathExists=!/var/lib/cu-os/firstboot-complete
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /usr/local/bin/cu-os-firstboot
+TimeoutStartSec=infinity
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+RemainAfterExit=yes

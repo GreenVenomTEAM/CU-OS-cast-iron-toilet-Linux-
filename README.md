@@ -1,20 +1,15 @@
 # ЧУГУННЫЙ УНИТАЗ Linux (CU-OS)
 
-**CU-OS: If it bugs you, flush it.**
+Archiso x86_64 с XFCE и LightDM. Это Live ISO. При перезагрузке учётные записи и изменения в оперативной памяти исчезнут. Установщика пока нет.
 
-An experimental Arch Linux live ISO project, built with Archiso through GitHub Actions. The first milestone is a bootable x86_64 live image with the Archiso base environment and XFCE packages.
+## UTM на iPad
 
-## Build
+1. В Actions открой Build CU-OS ISO и скачай CU-OS-Live-x86_64. Распакуй ZIP. Образ доступен до конца проверки, её результат смотри в шаге UEFI graphical boot test.
+2. Создай виртуальную машину в режиме эмуляции x86_64, Q35, UEFI, CPU max, 2048 МБ RAM, стандартный VGA без 3D. Подключи ISO как CD/DVD.
+3. Выбери CU-OS Live System. Если экран останется чёрным, перезапусти и выбери CU-OS UTM fallback (nomodeset). Эмуляция без JIT может занять много времени.
+4. Создай администратора. Используй латинские буквы нижнего регистра и пароль длиной от 8 символов. Раскладка US, ввод пароля скрыт.
+5. В LightDM введи имя и пароль. Для гостевой сессии введи guest и оставь пароль пустым.
 
-1. Open **Actions**.
-2. Select **Build CU-OS ISO**.
-3. Choose **Run workflow** on `main`.
-4. Download the `CU-OS-0.1.0-x86_64` artifact after the workflow succeeds.
+Проверка GitHub Actions использует QEMU TCG с OVMF, а не физический iPad. Диагностика экрана и последовательной консоли сохраняется в CU-OS-UEFI-boot-diagnostics.
 
-The build runs in an Arch Linux container and uses the official Archiso releng profile as its foundation.
-
-## Important status
-
-This is an early prototype. XFCE and LightDM are included in the image, but desktop auto-login and first-boot polish are not yet configured. The `flush` command is currently a safe demo command set, not a real package manager. It does not delete files or modify the system.
-
-The ISO targets x86_64 PCs and virtual machines. UTM SE compatibility and performance on iPad need testing.
+Команда flush остаётся демонстрационной. Пакеты устанавливает pacman.

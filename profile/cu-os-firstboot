@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export TERM=linux
+stage() {
+    if [[ -c /dev/ttyS0 ]]; then
+        printf 'CUOS:%s\n' "$1" >/dev/ttyS0 || true
+    fi
+}
+chvt 1 || true
+clear
+echo 'CU-OS live account setup (US keyboard)'
+echo 'Create an administrator. Password input is hidden. Guest has no password.'
+echo 'Accounts and changes are temporary until reboot.'
+while :; do
+    stage username
+    read -r -p 'Username: ' name
+    if [[ ! $name =~ ^[a-z][a-z0-9_-]{0,30}$ || $name == guest ]] ||
+        getent passwd "$name" >/dev/null || getent group "$name" >/dev/null; then
+        echo 'Choose an unused name starting with a lowercase letter.'
+        continue
+    fi
+    break
+done
+created=()
+rollback() {
+    for user in "${created[@]}"; do userdel -r "$user" || true; done
+}
+trap rollback EXIT
+useradd -m -U -G wheel -s /bin/bash "$name"
+created+=("$name")
+while :; do
+    stage password
+    IFS= read -rs -p 'Password (8+ characters): ' pw
+    echo
+    stage confirm
+    IFS= read -rs -p 'Repeat password: ' again
+    echo
+    if [[ ${#pw} -ge 8 && $pw == "$again" ]] && printf '%s:%s\n' "$name" "$pw" | chpasswd; then
+        break
+    fi
+    echo 'Passwords differ, are too short or were rejected. Try again.'
+done
+unset pw again
+useradd -m -U -s /bin/bash guest
+created+=(guest)
+chmod 700 /home/guest "/home/$name"
+passwd -d guest >/dev/null
+for user in "$name" guest; do
+    install -d -o "$user" -g "$user" "/home/$user/Desktop"
+done
+install -Dm600 /dev/null /var/lib/cu-os/firstboot-complete
+trap - EXIT
+clear
+echo "Accounts created. Sign in as $name or guest."
+stage ready

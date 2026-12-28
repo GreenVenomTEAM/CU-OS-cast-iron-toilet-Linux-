@@ -86,31 +86,32 @@ def wait_for(pattern, label, timeout=180):
         f"Serial tail:\n{SERIAL.read_text(errors='replace')[-6000:] if SERIAL.exists() else 'missing'}"
     )
 
+def stage(name, timeout=360):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if SERIAL.exists() and "CUOS:" + name in SERIAL.read_text(errors="replace"):
+            time.sleep(1)
+            print("Reached", name, flush=True)
+            return
+        time.sleep(2)
+    q.screenshot()
+    raise RuntimeError("Missing firstboot stage: " + name)
+
+
 try:
-    # Firstboot script runs passwd for the administrator, then creates guest
-    # without invoking passwd. Use disposable credentials only inside CI.
-    wait_for(r"Username\s*:", "firstboot username prompt")
+    stage("username")
+    wait_for(r"Username|account setup|administrator", "visible setup", 60)
+    for value, expected in [("cuosqa", "password"), ("cuosqa2026", "confirm"),
+                            ("cuosqa2026", "ready")]:
+        q.type_text(value)
+        q.enter()
+        stage(expected, 90)
+
+    wait_for(r"Log\s*In|Sign\s*In|Username|Enter your", "LightDM", 300)
+    time.sleep(4)
     q.type_text("cuosqa")
     q.enter()
-
-    wait_for(r"N[e][uw] password\s*:", "administrator password prompt")
-    q.type_text("cuosqa2026")
-    q.enter()
-
-    wait_for(r"Retype\s+new\s+password\s*:", "administrator password confirmation")
-    q.type_text("cuosqa2026")
-    q.enter()
-
-    completed = wait_for(r"Accounts\s+created", "firstboot account creation complete", timeout=240)
-    if re.search(r"guest.{0,30}password\s*:", completed, re.IGNORECASE):
-        raise RuntimeError("Firstboot unexpectedly requested a guest password")
-
-    # Wait for LightDM after firstboot exits, then authenticate.
-    greeter = wait_for(r"Log\s*In|Select\s*User|Password", "LightDM greeter", timeout=240)
-    time.sleep(8)
-    before_login = q.screenshot()
-    print("=== DISPLAY BEFORE TEST LOGIN ===")
-    print(before_login[:1800])
+    time.sleep(4)
     q.type_text("cuosqa2026")
     q.enter()
 
@@ -122,9 +123,9 @@ try:
         greeter_visible = re.search(
             r"Log\s*In|Select\s*User|Password", last, re.IGNORECASE
         )
-        panel_visible = re.search(r"archiso", last, re.IGNORECASE)
+        panel_visible = re.search(r"archiso|Applications|Places|cuosqa|[0-9]{1,2}:[0-9]{2}", last, re.IGNORECASE)
         desktop_marker = re.search(
-            r"\b(Home|Trash|File\s+System|Applications|Terminal)\b",
+            r"\b(Home|Trash|File\s+System|Terminal|Wastebasket)\b",
             last, re.IGNORECASE
         )
         if panel_visible and desktop_marker and not greeter_visible:

@@ -56,7 +56,7 @@ jobs:
                 fi
                 normal_entry_name="${normal_entry##*/}"
                 sed -i -E "s/^title .*/title CU-OS Live System (x86_64, UEFI)/" "$normal_entry"
-                printf "%s\n" "default $normal_entry_name" "timeout 5" "editor yes" > /tmp/cu-os-profile/efiboot/loader/loader.conf
+                printf "%s\n" "default $normal_entry_name" "timeout 10" "editor yes" > /tmp/cu-os-profile/efiboot/loader/loader.conf
                 rm -f /tmp/cu-os-profile/efiboot/loader/entries/*speech*linux.conf
                 echo "CU-OS UEFI default entry: $normal_entry_name"
 
@@ -65,7 +65,7 @@ jobs:
                 diagnostic_entry=/tmp/cu-os-profile/efiboot/loader/entries/02-cu-os-diagnostic.conf
                 cp "$normal_entry" "$diagnostic_entry"
                 sed -i -E \
-                  -e "s/^title .*/title CU-OS Diagnostic (nomodeset)/" \
+                  -e "s/^title .*/title CU-OS UTM fallback (nomodeset)/" \
                   -e "s/^options (.*)$/options \\1 nomodeset/" \
                   "$diagnostic_entry"
                 echo "CU-OS diagnostic UEFI entry: $diagnostic_entry"
@@ -95,52 +95,38 @@ jobs:
               find /tmp/cu-os-profile -type f -name "*.cfg" \
                 -exec sed -i -E "/^[[:space:]]*(linux|linuxefi|APPEND)[[:space:]]/ {
                   s/(^|[[:space:]])quiet([[:space:]]|$)/ /g
-                  s/[[:space:]]*$/ loglevel=5 audit=0 systemd.show_status=true systemd.log_target=console systemd.log_level=info systemd.log_color=false console=tty0 console=ttyS0,115200n8/
+                  s/[[:space:]]*$/ loglevel=5 audit=0 systemd.show_status=true systemd.log_target=console systemd.log_level=info systemd.log_color=false console=ttyS0,115200n8 console=tty0 consoleblank=0/
                 }" {} +
-              find /tmp/cu-os-profile -type f -name "*.conf" \
+              find /tmp/cu-os-profile/efiboot -type f -name "*.conf" \
                 -exec sed -i -E "/^[[:space:]]*options[[:space:]]/ {
                   s/(^|[[:space:]])quiet([[:space:]]|$)/ /g
-                  s/[[:space:]]*$/ loglevel=5 audit=0 systemd.show_status=true systemd.log_target=console systemd.log_level=info systemd.log_color=false console=tty0 console=ttyS0,115200n8/
+                  s/[[:space:]]*$/ loglevel=5 audit=0 systemd.show_status=true systemd.log_target=console systemd.log_level=info systemd.log_color=false console=ttyS0,115200n8 console=tty0 consoleblank=0/
                 }" {} +
 
-              # First boot setup: the user chooses an administrator password; guest has no password.
-              install -d /tmp/cu-os-profile/airootfs/usr/local/bin
-              printf '%s' 'IyEvdXNyL2Jpbi9lbnYgYmFzaApzZXQgLUVldW8gcGlwZWZhaWwKY2xlYXIKcHJpbnRmICdcbiAgV2VsY29tZSB0byBDSFVHVU5OWSBVTklUQVogTGludXhcbicKcHJpbnRmICcgIEZpcnN0IGJvb3QgYWNjb3VudCBzZXR1cFxuXG4nCnByaW50ZiAnICBDcmVhdGUgeW91ciBwZXJzb25hbCBhZG1pbmlzdHJhdG9yIGFjY291bnRcbicKcHJpbnRmICcgIGFuZCBhIHNlcGFyYXRlIGd1ZXN0IGFjY291bnQgd2l0aCBubyBwYXNzd29yZC5cbicKcHJpbnRmICcgIE9ubHkgdGhlIGFkbWluaXN0cmF0b3IgYWNjb3VudCBuZWVkcyBhIHBhc3N3b3JkLlxuXG4nCndoaWxlIHRydWU7IGRvCiAgcmVhZCAtciAtcCAnICBVc2VybmFtZTogJyB1c2VybmFtZQogIGlmIFtbICEgIiR1c2VybmFtZSIgPX4gXlthLXpfXVthLXowLTlfLV0qJCBdXSB8fCBbWyAiJHVzZXJuYW1lIiA9PSByb290IHx8ICIkdXNlcm5hbWUiID09IG5vYm9keSB8fCAiJHVzZXJuYW1lIiA9PSBndWVzdCBdXTsgdGhlbgogICAgZWNobyAnICBJbnZhbGlkIHVzZXJuYW1lLiBVc2UgbG93ZXJjYXNlIGxldHRlcnMsIGRpZ2l0cywgXyBvciAtOyBkbyBub3QgdXNlIHJvb3QvZ3Vlc3QuJwogICAgY29udGludWUKICBmaQogIGlmIGlkICIkdXNlcm5hbWUiID4vZGV2L251bGwgMj4mMTsgdGhlbgogICAgZWNobyAnICBUaGF0IHVzZXJuYW1lIGFscmVhZHkgZXhpc3RzLiBDaG9vc2UgYW5vdGhlci4nCiAgICBjb250aW51ZQogIGZpCiAgYnJlYWsKZG9uZQp1c2VyYWRkIC0tY3JlYXRlLWhvbWUgLS1ncm91cHMgd2hlZWwgLS1zaGVsbCAvYmluL2Jhc2ggIiR1c2VybmFtZSIKaWYgISBwYXNzd2QgIiR1c2VybmFtZSI7IHRoZW4KICB1c2VyZGVsIC0tcmVtb3ZlICIkdXNlcm5hbWUiIHx8IHRydWUKICBlY2hvICdQYXNzd29yZCBzZXR1cCBmYWlsZWQuIFJlYm9vdCBhbmQgdHJ5IGFnYWluLicKICBleGl0IDEKZmkKdXNlcmFkZCAtLWNyZWF0ZS1ob21lIC0tc2hlbGwgL2Jpbi9iYXNoIGd1ZXN0CmNobW9kIDcwMCAvaG9tZS9ndWVzdApwYXNzd2QgLWQgZ3Vlc3QgPi9kZXYvbnVsbAoKaW5zdGFsbCAtZCAtbyAiJHVzZXJuYW1lIiAtZyAiJHVzZXJuYW1lIiAiL2hvbWUvJHVzZXJuYW1lL0Rlc2t0b3AiCmluc3RhbGwgLWQgLW8gZ3Vlc3QgLWcgZ3Vlc3QgL2hvbWUvZ3Vlc3QvRGVza3RvcAppbnN0YWxsIC1kIC92YXIvbGliL2N1LW9zCnRvdWNoIC92YXIvbGliL2N1LW9zL2ZpcnN0Ym9vdC1jb21wbGV0ZQpjaG1vZCA2MDAgL3Zhci9saWIvY3Utb3MvZmlyc3Rib290LWNvbXBsZXRlCnByaW50ZiAnXG4gIEFjY291bnRzIGNyZWF0ZWQuIFRoZSBkZXNrdG9wIGxvZ2luIHNjcmVlbiB3aWxsIHN0YXJ0IG5vdy5cbicKc2xlZXAgMwo=' | base64 -d > /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot
-              chmod 755 /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot
-
-              # Known-good boot path: run the wizard synchronously as LightDM starts.
-              # The dedicated graphical.target service did not reliably start in the live image.
-              rm -f /tmp/cu-os-profile/airootfs/etc/systemd/system/cu-os-firstboot.service
-              rm -f /tmp/cu-os-profile/airootfs/etc/systemd/system/graphical.target.wants/cu-os-firstboot.service
-              install -d /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d
-              printf '%s\n' '[Unit]' 'After=getty@tty1.service' 'Conflicts=getty@tty1.service' '[Service]' 'TimeoutStartSec=infinity' "ExecStartPre=/usr/bin/bash -c 'if [ ! -e /var/lib/cu-os/firstboot-complete ]; then exec /usr/bin/bash /usr/local/bin/cu-os-firstboot; fi'" 'StandardInput=tty-force' 'StandardOutput=tty' 'StandardError=tty' 'TTYPath=/dev/tty1' 'TTYReset=yes' 'TTYVHangup=no' 'TTYVTDisallocate=no' > /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
-              echo '=== Validate LightDM firstboot drop-in ==='
-              # A drop-in fragment is not a standalone systemd unit; validate its structure and required directives.
-              DROPIN=/tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
-              test "$(wc -l < "$DROPIN")" -ge 13
-              grep -qx '\[Unit\]' "$DROPIN"
-              grep -qx 'After=getty@tty1.service' "$DROPIN"
-              grep -qx 'Conflicts=getty@tty1.service' "$DROPIN"
-              grep -qx '\[Service\]' "$DROPIN"
-              grep -qx 'TimeoutStartSec=infinity' "$DROPIN"
-              grep -Fqx "ExecStartPre=/usr/bin/bash -c 'if [ ! -e /var/lib/cu-os/firstboot-complete ]; then exec /usr/bin/bash /usr/local/bin/cu-os-firstboot; fi'" "$DROPIN"
-              echo 'LightDM drop-in structure validated'
-              grep -Fqx "ExecStartPre=/usr/bin/bash -c 'if [ ! -e /var/lib/cu-os/firstboot-complete ]; then exec /usr/bin/bash /usr/local/bin/cu-os-firstboot; fi'" /tmp/cu-os-profile/airootfs/etc/systemd/system/lightdm.service.d/10-cu-os-firstboot.conf
-              test -r /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot
-              head -n 1 /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot | grep -qx '#!/usr/bin/env bash'
-              stat -c 'firstboot mode=%a owner=%U:%G size=%s' /tmp/cu-os-profile/airootfs/usr/local/bin/cu-os-firstboot
+              root=/tmp/cu-os-profile/airootfs
+              units="$root/etc/systemd/system"
+              install -Dm755 /work/profile/cu-os-firstboot "$root/usr/local/bin/cu-os-firstboot"
+              install -Dm644 /work/profile/cu-os-firstboot.service "$units/cu-os-firstboot.service"
+              bash -n "$root/usr/local/bin/cu-os-firstboot"
+              ln -sfn /dev/null "$units/getty@tty1.service"
+              ln -sfn /usr/lib/systemd/system/lightdm.service "$units/display-manager.service"
+              install -d "$units/lightdm.service.d"
+              printf '%s\n' '[Unit]' 'Requires=cu-os-firstboot.service' 'After=cu-os-firstboot.service' > "$units/lightdm.service.d/setup.conf"
+              # Permit an empty password only for the local guest at LightDM.
+              install -d "$root/etc/pam.d"
+              printf '%s\n' 'auth [success=ignore default=1] pam_succeed_if.so quiet user = guest' 'auth sufficient pam_unix.so nullok' 'auth include system-login' 'account include system-login' 'password include system-login' 'session include system-login' > "$root/etc/pam.d/lightdm"
 
               # LightDM shows its normal login screen after first-boot account creation.
               install -d /tmp/cu-os-profile/airootfs/etc/lightdm
-              printf "%s\n" "[LightDM]" "minimum-display-number=0" "" "[Seat:*]" "greeter-session=lightdm-gtk-greeter" "user-session=xfce" "xserver-command=X -core" "allow-guest=false" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
-              printf "%s\n" "[greeter]" "hide-users=false" "show-manual-login=false" "show-indicators=~host;~spacer;~clock;~session;~power" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm-gtk-greeter.conf
+              printf "%s\n" "[LightDM]" "minimum-display-number=0" "" "[Seat:*]" "greeter-session=lightdm-gtk-greeter" "user-session=xfce" "xserver-command=X -core" "greeter-hide-users=true" "greeter-show-manual-login=true" "allow-guest=false" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
+              printf "%s\n" "[greeter]" "hide-users=true" "show-manual-login=true" "show-indicators=~host;~spacer;~clock;~session;~power" > /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm-gtk-greeter.conf
 
               echo '=== Validate LightDM configuration lines ==='
               grep -qx '\[Seat:\*\]' /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
               grep -qx 'greeter-session=lightdm-gtk-greeter' /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
               grep -qx 'user-session=xfce' /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm.conf
-              grep -qx 'hide-users=false' /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm-gtk-greeter.conf
-              grep -qx 'show-manual-login=false' /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm-gtk-greeter.conf
+              grep -qx 'hide-users=true' /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm-gtk-greeter.conf
+              grep -qx 'show-manual-login=true' /tmp/cu-os-profile/airootfs/etc/lightdm/lightdm-gtk-greeter.conf
 
               # Allow the account created by first-boot setup to administer the live system.
               install -d /tmp/cu-os-profile/airootfs/etc/sudoers.d
@@ -256,6 +242,15 @@ jobs:
           find "$GITHUB_WORKSPACE/out" -maxdepth 2 -type f -printf "%p (%s bytes)\n" | sort
           test -n "$(find "$GITHUB_WORKSPACE/out" -maxdepth 1 -type f -iname '*.iso' -print -quit)"
 
+      - name: Upload ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: CU-OS-Live-x86_64
+          compression-level: 0
+          path: out/*.iso
+          if-no-files-found: error
+          retention-days: 14
+
       - name: UEFI graphical boot test in QEMU
         run: |
           set -euo pipefail
@@ -342,12 +337,4 @@ jobs:
           name: CU-OS-UEFI-boot-diagnostics
           path: out/boot-test/
           if-no-files-found: warn
-          retention-days: 7
-
-      - name: Upload ISO
-        uses: actions/upload-artifact@v4
-        with:
-          name: CU-OS-0.1.5-EFI-CHECK-x86_64
-          path: out/*.iso
-          if-no-files-found: error
           retention-days: 14
