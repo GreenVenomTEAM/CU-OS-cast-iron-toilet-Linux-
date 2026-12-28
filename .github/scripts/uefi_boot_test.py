@@ -107,46 +107,27 @@ try:
         q.enter()
         stage(expected, 90)
 
-    wait_for(r"Log\s*In|Sign\s*In|Username|Enter your", "LightDM", 300)
-    time.sleep(4)
+    stage("greeter", 300)
+    # A running GTK process can still be initializing under software rendering.
+    time.sleep(20)
+    print("LightDM:", q.screenshot(), flush=True)
+    shutil.copy2(SCREEN, "out/boot-test/greeter.ppm")
     q.type_text("cuosqa")
     q.enter()
     time.sleep(4)
     q.type_text("cuosqa2026")
     q.enter()
 
-    deadline = time.time() + 240
-    last = ""
-    stable_desktop_frames = 0
-    while time.time() < deadline:
+    stage("desktop", 300)
+    for count in range(3):
+        time.sleep(5)
         last = q.screenshot()
-        greeter_visible = re.search(
-            r"Log\s*In|Select\s*User|Password", last, re.IGNORECASE
-        )
-        panel_visible = re.search(r"archiso|Applications|Places|cuosqa|[0-9]{1,2}:[0-9]{2}", last, re.IGNORECASE)
-        desktop_marker = re.search(
-            r"\b(Home|Trash|File\s+System|Terminal|Wastebasket)\b",
-            last, re.IGNORECASE
-        )
-        if panel_visible and desktop_marker and not greeter_visible:
-            stable_desktop_frames += 1
-            if stable_desktop_frames >= 3:
-                shutil.copy2(SCREEN, "out/boot-test/post-login.ppm")
-                Path("out/boot-test/post-login-ocr.txt").write_text(last)
-                print("SUCCESS: authenticated XFCE desktop persisted for three screenshots.")
-                print(last[:1800])
-                break
-        else:
-            stable_desktop_frames = 0
-        time.sleep(3)
-    else:
-        shutil.copy2(SCREEN, "out/boot-test/post-login-timeout.ppm")
-        Path("out/boot-test/post-login-timeout-ocr.txt").write_text(last)
-        raise RuntimeError(
-            "Could not verify an authenticated XFCE desktop. Last screen OCR:\n" + last +
-            "\nSerial tail:\n" +
-            (SERIAL.read_text(errors="replace")[-10000:] if SERIAL.exists() else "missing")
-        )
-    print("SUCCESS: firstboot completed and authenticated XFCE desktop was detected.")
+        print("Desktop:", last, flush=True)
+        if SERIAL.read_text(errors="replace").count("CUOS:desktop") < count + 2:
+            raise RuntimeError("XFCE session stopped before desktop stabilized")
+        if not last.strip() or re.search(r"Log\s*In|Password|Username", last, re.I):
+            raise RuntimeError("Desktop blank or greeter still visible")
+    shutil.copy2(SCREEN, "out/boot-test/post-login.ppm")
+    print("SUCCESS: verified authenticated XFCE processes and visible desktop.")
 finally:
     q.close()

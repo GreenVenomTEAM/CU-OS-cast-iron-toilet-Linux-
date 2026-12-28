@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Build Archiso in official Arch Linux container
         run: |
@@ -108,6 +108,10 @@ jobs:
               install -Dm755 /work/profile/cu-os-firstboot "$root/usr/local/bin/cu-os-firstboot"
               install -Dm644 /work/profile/cu-os-firstboot.service "$units/cu-os-firstboot.service"
               bash -n "$root/usr/local/bin/cu-os-firstboot"
+              install -Dm755 /work/profile/cu-os-check-session "$root/usr/local/bin/cu-os-check-session"
+              printf '%s\n' '[Unit]' 'After=lightdm.service' '[Service]' 'ExecStart=/usr/bin/bash /usr/local/bin/cu-os-check-session' 'RuntimeMaxSec=15min' > "$units/cu-os-qa.service"
+              install -d "$units/graphical.target.wants"
+              ln -sfn ../cu-os-qa.service "$units/graphical.target.wants/cu-os-qa.service"
               ln -sfn /dev/null "$units/getty@tty1.service"
               ln -sfn /usr/lib/systemd/system/lightdm.service "$units/display-manager.service"
               install -d "$units/lightdm.service.d"
@@ -243,7 +247,7 @@ jobs:
           test -n "$(find "$GITHUB_WORKSPACE/out" -maxdepth 1 -type f -iname '*.iso' -print -quit)"
 
       - name: Upload ISO
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: CU-OS-Live-x86_64
           compression-level: 0
@@ -306,7 +310,7 @@ jobs:
 
           echo "=== QEMU RAM limit: 2048 MiB (matches the UTM allocation) ==="
           qemu-system-x86_64 \
-            -machine q35,accel=tcg -cpu max -m 2048 \
+            -machine q35,accel=tcg -cpu max -m 2048 -smbios type=1,serial=CUOS-QA \
             -drive if=pflash,format=raw,unit=0,readonly=on,file="$OVMF_CODE" \
             -drive if=pflash,format=raw,unit=1,file=out/boot-test/OVMF_VARS.fd \
             -cdrom "$ISO" -boot d -vga std -display vnc=127.0.0.1:1 \
@@ -332,7 +336,7 @@ jobs:
 
       - name: Upload boot diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: CU-OS-UEFI-boot-diagnostics
           path: out/boot-test/
