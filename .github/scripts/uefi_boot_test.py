@@ -109,12 +109,15 @@ try:
 
     stage("greeter", 300)
     # A running GTK process can still be initializing under software rendering.
-    time.sleep(20)
+    wait_for(r"archiso|Log\s*In|Cancel", "visible GTK form", 300)
+    time.sleep(6)
     print("LightDM:", q.screenshot(), flush=True)
     shutil.copy2(SCREEN, "out/boot-test/greeter.ppm")
     q.type_text("cuosqa")
     q.enter()
-    time.sleep(4)
+    time.sleep(10)
+    q.screenshot()
+    shutil.copy2(SCREEN, "out/boot-test/username.ppm")
     q.type_text("cuosqa2026")
     q.enter()
 
